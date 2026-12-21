@@ -2,7 +2,7 @@
 
 `dekoei.py items-export <dataset> --extract ../games/<id>/extract --game-dir ../games/<id> --out ../export/koei-wiki/items`（`dekoei/items_export.py`）寫 `export/koei-wiki/items/<dataset>.jsonl`，一格寶物一行。規格在 koei-wiki `docs/items-format.mkdn`。大部分欄位讀各遊戲 `*-extras` 輸出的 `extract/items/*.csv`，所以要先跑該遊戲的 extras；信長6、11 的 CSV 只留持有者的名字，持有者 id 要重讀劇本檔。
 
-- 三國志VIII–14 的遊戲檔 2026-11-11 移到 NAS（`notes/steam.md`「三國志8–14 的封存」），重跑時 `--extract` 指向素材庫 `~/game-library/koei/<dataset>`（同 `extract/` 的結構），`--game-dir` 指向 `/Volumes/Media/games/koei/Steam/<dataset>`；繁中版 depot 先找 `<game-dir>/../steam/<appid>-tchinese/depot`，沒有就找 `<game-dir>/../<appid>-tchinese/depot`（NAS 的排法）。
+- 三國志VIII–14 的遊戲檔 2026-11-11 移到 NAS（`notes/steam.md`「三國志8–14 的封存」），重跑時 `--extract` 指向素材庫 `~/game-library/koei/<dataset>`（同 `extract/` 的結構），`--game-dir` 指向 `/Volumes/Media/games/koei/Steam/<dataset>`；繁中版 depot 先找 `<game-dir>/../steam/<appid>-tchinese/depot`，沒有就找 `<game-dir>/../<dataset>-tchinese/depot`（NAS 的排法，2026-12-21 起資料夾用資料集 id）。
 - `holders` 的 `person` 是 kaodata 資料集的人物 id。匯出時逐一檢查它在 kaodata `dataset.json` 的 characters 或 koei-wiki 人物匯出裡，不在就停止匯出。
 - 持有者名字和人物名字不同的，都是同一人的別名（大友義鎮／大友宗麟、松平元康／徳川家康、木下秀吉／豊臣秀吉…），照 id 對 ✅ cross。
 - 三國志的劇本號：有人物匯出的（`extract/tables/scenarios.csv`，由 `wiki_san<N>` 寫）照它的號碼，不在表裡的劇本檔不出；還沒有的照檔名排序。2026-11-11 起三國志IX、X 照人物匯出的號碼（X 原本把本體 7 個劇本也排進去，共 18 個，和人物匯出對不上）。

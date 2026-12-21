@@ -20,7 +20,8 @@ steamcmd +@sSteamCmdForcePlatformType windows \
 
 - `+force_install_dir` 要放在 `+login` 前面，路徑要寫絕對路徑。
 - 登入時會問密碼，接著問 Steam Guard 碼。成功一次之後，SteamCMD 會記住登入，下次只需要帳號名稱。
-- 在 Claude Code 裡要自己輸入，例如 `! steamcmd …`（fish 也能用上面的寫法）。
+- 在 Claude Code 裡要自己輸入，例如 `! steamcmd …`（fish 也能用上面的寫法）。`!` 不能輸入密碼時，在另一個終端機登入一次，Claude 就能用快取的登入下載（要允許 steamcmd 在沙箱外執行）。
+- **登入前先結束 Steam 桌面程式**：它和 SteamCMD 共用 `~/Library/Application Support/Steam/`，同帳號登入時會擠掉 SteamCMD 的連線並蓋掉登入快取（2026-12-21 遇到，紀錄裡是 `Session Replaced`，之後 `cached creds not available`）。
 - 只要某一個 depot 時，可以在 SteamCMD 主控台用 `download_depot <appid> <depotid> [manifestid]`，或在 Steam 客戶端開 `steam://open/console`。`download_depot` 不管 `+force_install_dir`，一律下載到 SteamCMD 自己的 `steamapps/content/app_<appid>/depot_<depot>/`（Homebrew 版在 `/opt/homebrew/Caskroom/steamcmd/<版本>/MacOS/` 底下），下載完再搬；下載中不要搬，會把檔案拆成兩半（2026-11-10 三國志11 因此重下）。
 - 三國志VII–12 的繁中版是同一個 app 的另一個 depot（`tchinese`，2026-11-10 用 `app_info_print` 查到），用 `download_depot` 取。
 - appid 和 depot id 可以在商店網址（`store.steampowered.com/app/<appid>/`）或 SteamDB 查到。
@@ -40,9 +41,18 @@ steamcmd +@sSteamCmdForcePlatformType windows \
 三國志VIII–14 的成果入庫後（`~/game-library/koei/san{8..14}pk-win/`），使用者決定把本機剩下的遊戲檔上傳到 NAS 再刪：`games/san{8..14}pk-win/`（不含 `extract/`）、繁中版 depot `games/steam/628040–628080-tchinese/`、三國志14 PK depot `games/steam/872410-pk/`，共 13 個資料夾、約 37 GB。
 
 - 放哪裡：`/Volumes/Media/games/koei/Steam/<同名資料夾>/`，資料夾與遊戲的對照在那邊的 `README.md`。檔名與大小逐檔核對一致後才刪本機（移到垃圾桶）。
+- 2026-12-21 NAS 的資料夾改用資料集 id：`628040-tchinese`–`628080-tchinese` → `san8pk-win-tchinese`–`san12pk-win-tchinese`（順便刪掉裡面空的 `steamapps/`），`872410-pk` → `san14pk-win-pk-depot`；`san*pk-win/` 不變。本機 `games/steam/` 的同名 symlink 已改指新名稱，`items_export.add_zh` 與 `scripts/regress.py`（`STEAM_ON_NAS`）照新名稱找。
 - sha1：`~/game-library/_original/win/san<N>pk-win/` 的 `STEAM_SHA1SUMS.txt`（日文版工具讀的檔）、`tchinese-SHA1SUMS.txt`、`pk-SHA1SUMS.txt`，另有 `steam.txt` 記 appid、depot、manifest。
 - 要重跑時把資料夾複製回 `games/` 的同名位置；`--game-dir` 照舊。三國志IX 的全尺寸大地圖、X、12 的地圖讀繁中版 depot（`games/steam/<appid>-tchinese/depot`）。
 - 只讀不寫時可以用 symlink 代替複製（2026-11-16 三國志12 這樣接回）：depot 整個資料夾 symlink（`games/steam/628080-tchinese`）；`games/san<N>pk-win/` 要建成真的資料夾、裡面逐項 symlink，因為程式用 `<game-dir>/../steam/...` 找繁中版，整個資料夾 symlink 時 `..` 會走到 Media 那邊。Media 沒掛載時連結失效。
+
+## 信長、三國志 I～VI、三国志ツクール的 NAS 備份（2026-12-21）
+
+信長各款原本只在本機，2026-12-21 補備份到 NAS 的 `/Volumes/Media/games/koei/Steam/`。核對後使用者同意刪本機：下列 `games/steam/<appid>/` 移到垃圾桶，原位置改成指向 NAS 資料夾的 symlink；nobu7–13 的 `games/nobu<N>pk-win/` 保留 `extract/` 與 `STEAM_SHA1SUMS.txt`，清單裡的檔逐一換成指向 NAS 的 symlink。NAS 沒掛載時這些連結失效；要離線用時把資料夾複製回來。資料夾用資料集 id，對照在那邊的 `README.md`（appid 一欄）。
+
+- 完整安裝（整個 `games/steam/<appid>/`）：`nobu1-win`（544990）、`nobu2-win`（521660）、`nobu3-win`（521700）、`nobu4-win`（521740）、`nobu5pk-win`（628090）、`nobu14pk-win-tchinese`（292990）、`nobu15pk-win`（628890）、`nobu16pk-win`（1336980）、`san1-win`（521670）、`san2-win`（521690）、`san3-win`（521710）、`san4pk-win`（521730）、`san5pk-win`（521750）、`san6pk-win`（628020，日文 Steam 版；本 repo 的 `games/san6pk-win/` 是繁中版）、`santsukuru-win`（397720）、`san8remake-win`（2288150）、`eiketsu-win`（628150）。每個資料夾另寫 `SHA1SUMS.txt`（複製時算的本機 sha1）。
+- 只有工具讀的檔：`nobu7pk-win`–`nobu13pk-win`，只傳 `games/nobu<N>pk-win/STEAM_SHA1SUMS.txt` 列的檔與清單本身（說明書也在清單裡），不傳 `extract/`。
+- 驗證：逐檔核對大小，再比對本機與 NAS 兩邊的 sha1；7 款部分檔另和 `STEAM_SHA1SUMS.txt` 比對。
 
 ## 下載紀錄
 
@@ -85,3 +95,10 @@ steamcmd +@sSteamCmdForcePlatformType windows \
 | 三國志12 with 威力加強版 繁中版 | 628080 | 628082（manifest 1876821799476983415） | 2026-11-10 | `games/steam/628080-tchinese/depot/`；列傳用（`notes/san-biographies.md`） |
 | 信長之野望・創造 with 威力加強版（繁中） | 292990 | 292991（manifest 4969244404066898063）、PK 344120（manifest 1832745740303720361）、292992（manifest 140456814765181818） | build 1366312，2026-11-11 | Steam 只有繁中版；三個 depot 合併到 `games/steam/292990-tchinese/depot/`（910 檔，重疊的 2 個 dll byte 相同）；PK 是 DLC 344120，不是另一個 app |
 | 三國志14 with パワーアップキット（PK depot 重新下載） | 872410 | 1427650（manifest 6260143535053874155，5.0 GB） | 2026-11-11 | 11-08 刪安裝目錄時只留了劇本 1，人物匯出要全部劇本，重新下載 PK depot：`games/steam/872410-pk/depot/`；`0010_JP`、`0010_TC` 的 27 個 `scedaex*.s14` 硬連結到 `games/san14pk-win/`，本機原有的 `scedaex01.s14` 和下載的 byte 相同 |
+| 三國志 | 521670 | 521671（manifest 1637663536415192121） | build 1500368，2026-12-21 | `games/steam/521670/`（18 MB）；10 月那次資料夾是空的，這次下載成功 |
+| 三國志II | 521690 | 521691（manifest 285711096196313878） | build 1580557，2026-12-21 | `games/steam/521690/`（32 MB）；10 月那次資料夾是空的，這次下載成功 |
+| 三國志IV with パワーアップキット | 521730 | 521731（manifest 3695718715521570237） | build 1691562，2026-12-21 | 日文 Windows 版，`games/steam/521730/`（619 MB） |
+| 三國志V with パワーアップキット | 521750 | 521751（manifest 4809417815162595371） | build 1754455，2026-12-21 | 日文 Windows 版，`games/steam/521750/`（725 MB） |
+| 三國志VI with パワーアップキット | 628020 | 628021（manifest 6283673938439007013） | build 2072289，2026-12-21 | 日文版，`games/steam/628020/`（674 MB）；第一次下載（`games/san6pk-win/` 是繁中版，來源見 `notes/san6.md`；和這版同名的 193 個檔有 134 個 byte 相同，劇本、訊息等不同） |
+| 三國志8 REMAKE（含 PK） | 2288150 | 2288151（manifest 5405076231570458935）、2288153（manifest 7888573822695854256）、PK DLC 3652820（manifest 8606998910547063986）與 DLC 2656290、3375860、4009860、4009870、4009880、4123980 | build 22227363，2026-12-21 | 日、英、韓、簡中、繁中，`games/steam/2288150/`（26 GB）；NAS `san8remake-win/` |
+| 三國志英傑伝 | 628150 | 628151（manifest 2741762436014021524） | build 2056793，2026-12-21 | 日文 Windows 版，`games/steam/628150/`（50 MB）；NAS `eiketsu-win/` |

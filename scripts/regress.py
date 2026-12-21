@@ -14,11 +14,11 @@ run is going (a full run takes 40 minutes to an hour; the slowest case is export
 Outputs are hashed and then deleted (pass --keep to keep them under scratch/regress/<label>/out/). dataset.json is
 hashed without source.revision, which changes with every commit. A case whose --game-dir (or other input dir) is
 missing is skipped and recorded as such, so the san8–14 games kept on the NAS just drop out when it is not mounted.
-A missing games/<id> or games/steam/<x> is looked up as $NAS_STEAM/<id> or <x> (the NAS layout, notes/steam.md), and a
-missing games/<id>/extract as the 素材庫 ~/game-library/koei/<id>. The san7–12 readers find the 繁中版 depot at
-<game-dir>/../steam/<appid>-tchinese, which the NAS does not have; point NAS_STEAM at a mirror instead: a real folder
-per game holding symlinks to the NAS entries, the depots as symlinks, and steam -> . (symlinked game folders would not
-do: <link>/.. resolves on the NAS side).
+A missing games/<id> or games/steam/<x> is looked up as $NAS_STEAM/<id> or the NAS name of <x> (STEAM_ON_NAS; the NAS
+layout, notes/steam.md), and a missing games/<id>/extract as the 素材庫 ~/game-library/koei/<id>. The san7–12 readers
+find the 繁中版 depot at <game-dir>/../steam/<appid>-tchinese, which the NAS names <dataset>-tchinese; point NAS_STEAM
+at a mirror instead: a real folder per game holding symlinks to the NAS entries, the depots as symlinks, and
+steam -> . (symlinked game folders would not do: <link>/.. resolves on the NAS side).
 """
 import argparse
 import concurrent.futures
@@ -40,6 +40,11 @@ REGRESS = os.environ.get("REGRESS_ROOT", os.path.join(ROOT, "scratch", "regress"
 # 三國志VIII–14 live on the NAS (notes/steam.md), their extract/ in the 素材庫 (notes/koei-items.md); used when the
 # games/ copy is gone
 NAS = os.environ.get("NAS_STEAM", "/Volumes/Media/games/koei/Steam")
+# games/steam/<x> -> its folder name on the NAS (2026-12-21 renamed to dataset ids)
+STEAM_ON_NAS = {f"{app}-tchinese": f"san{n}pk-win-tchinese"
+                for app, n in ((628040, 8), (628050, 9), (628060, 10), (628070, 11), (628080, 12))}
+STEAM_ON_NAS.update({"872410-pk": "san14pk-win-pk-depot", "292990-tchinese": "nobu14pk-win-tchinese",
+                     "628890": "nobu15pk-win", "1336980": "nobu16pk-win"})
 LIBRARY = os.path.expanduser(os.environ.get("GAME_LIBRARY", "~/game-library"))
 
 # dataset id -> --game-dir, where it is not games/<id>
@@ -117,11 +122,12 @@ GAME_SUBCOMMANDS = [
 
 
 def nas(path):
-    """path, or its NAS copy when path is gone (games/<id> -> NAS/<id>, games/steam/<x> -> NAS/<x>)."""
+    """path, or its NAS copy when path is gone (games/<id> -> NAS/<id>, games/steam/<x> -> NAS/STEAM_ON_NAS[x])."""
     if os.path.exists(path):
         return path
     rel = os.path.relpath(path, STEAM if path.startswith(STEAM) else GAMES)
-    alt = os.path.join(NAS, rel)
+    head, _, tail = rel.partition(os.sep)
+    alt = os.path.join(NAS, STEAM_ON_NAS.get(head, head) if path.startswith(STEAM) else head, tail)
     return alt if os.path.exists(alt) else path
 
 

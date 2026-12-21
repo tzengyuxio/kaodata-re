@@ -706,7 +706,7 @@ def add_zh(dataset, rows, game_dir):
     module, appid = ZH[dataset]
     depot = os.path.join(game_dir, "..", "steam", f"{appid}-tchinese", "depot")
     if not os.path.isdir(depot):  # the NAS archive keeps the depots beside the dataset folders
-        depot = os.path.join(game_dir, "..", f"{appid}-tchinese", "depot")
+        depot = os.path.join(game_dir, "..", f"{dataset}-tchinese", "depot")
     zh = importlib.import_module(module).zh_items(depot)
     for r in rows:
         r["nameZh"], r["descriptionZh"] = zh[r["id"]]
