@@ -527,6 +527,50 @@ def build_san2_jp(game_dir: str, platform: str) -> tuple[dict, list[bytes]]:
     return meta, [bytes(b) for b in store.blobs]
 
 
+SAN2_WIN_INPUTS = ["SAN2/FACE01.SN2", "SAN2/FACE02.SN2", "SAN2/SAN2.EXE"] + \
+    [f"SAN2/SNDATA{i:02d}.SN2" for i in range(1, 7)]
+
+
+def build_san2_win(game_dir: str) -> tuple[dict, list[bytes]]:
+    """1998 Windows remake: every face repainted as a 64x80 8-bit BMP, the composite faces each drawn whole."""
+    files = read_inputs(game_dir, SAN2_WIN_INPUTS)
+    store = ImageStore(["portraits.bin", "portraits2.bin"])
+    data = files["SAN2/FACE01.SN2"] + files["SAN2/FACE02.SN2"]
+    faces = [Image.open(io.BytesIO(data[i:i + san2.WIN_FACE])) for i in range(0, len(data), san2.WIN_FACE)]
+    # entry 0 is blank (its own palette); the 383 faces share one palette and use all 256 colours
+    pal = faces[1].getpalette()
+    assert all(f.getpalette() == pal for f in faces[1:])
+    colors = [f"#{pal[i * 3]:02x}{pal[i * 3 + 1]:02x}{pal[i * 3 + 2]:02x}" for i in range(256)]
+    exe = files["SAN2/SAN2.EXE"]
+    codes = list(range(1, 220)) + list(struct.unpack_from("<164H", exe, san2.WIN_FACE_CODES))
+    portraits = [{"img": store.add(64, 80, faces[i].tobytes(), blob=int(i >= 220)), "code": f"{codes[i - 1]:04X}"}
+                 for i in range(1, len(faces))]
+    for i, group in SAN2_PORTRAIT_GROUPS.items():
+        portraits[i]["group"] = group
+    for i, name in SAN2_JP_PORTRAIT_NAMES.items():
+        portraits[i]["name"] = name
+
+    characters = []
+    for cid, (code, name) in enumerate(san2.load_san2_win_persons(game_dir)):
+        ch = {"id": cid, "name": name, "face": {"portrait": san2.win_face_index(exe, code) - 1}}
+        if cid in SAN2_JP_NAME_HISTORICAL:
+            ch["nameHistorical"] = SAN2_JP_NAME_HISTORICAL[cid]
+        characters.append(ch)
+
+    meta = {
+        "format": FORMAT, "id": "san2-win", "game": "SAN2", "platform": "WIN", "opaque": True,
+        "title": {"ja": "三國志II", "zh": "三國志II"},
+        "source": source(files, SAN2_WIN_INPUTS),
+        "display": {"scale": 4},
+        "palettes": [{"id": "win", "label": "Windows", "colors": colors}],
+        "blobs": store.names,
+        "images": store.refs,
+        "portraits": portraits,
+        "characters": characters,
+    }
+    return meta, [bytes(b) for b in store.blobs]
+
+
 SAN2_PC88_INPUTS = ["KAODATA.DAT"] + [f"SNDATA{i}.CIM" for i in range(1, 7)] + ["TAIKI.DAT"]
 
 
@@ -7507,7 +7551,8 @@ def build_genghis4pk_win(game_dir: str) -> tuple[dict, list[bytes]]:
 
 DATASETS = {"genpei-dos": build_genpei, "genpei-pc98": lambda game_dir: build_genpei(game_dir, pc98=True), "san2-dos": build_san2,
             "san2-pc98": lambda game_dir: build_san2_jp(game_dir, "PC98"),
-            "san2-x68": lambda game_dir: build_san2_jp(game_dir, "X68"), "san2-pc88": build_san2_pc88, "san3-dos": build_san3,
+            "san2-x68": lambda game_dir: build_san2_jp(game_dir, "X68"), "san2-pc88": build_san2_pc88,
+            "san2-win": build_san2_win, "san3-dos": build_san3,
             "san3-pc98": lambda game_dir: build_san3(game_dir, pc98=True),
             "san3-x68": lambda game_dir: build_san3(game_dir, pc98=True, x68=True), "lempe-dos": build_lempe,
             "san4pk-dos": lambda game_dir: build_san4(game_dir, pk=True),

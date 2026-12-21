@@ -594,6 +594,66 @@ def load_san2_jp_persons(game_dir: str, x68: bool = False) -> list[tuple[int, st
     return persons
 
 
+# ---------------------------------------------------------------- Windows remake (1998, see notes/san2.md)
+# SNDATA01-06.SN2 are the PC-98 scenarios as aligned C structs: 2-byte shorter header, 44-byte records from 0x14,
+# face code at +26 and name at +28 as on PC-98. TAIKI.DAT lives in SAN2.EXE: its 6-byte header at 0xBD760, then
+# 52-byte records from 0xBD768 (face code at +32, name at +34).
+WIN_SNDATA_HEADER, WIN_SNDATA_SIZE = 0x14, 44
+WIN_TAIKI, WIN_TAIKI_SIZE = 0xBD768, 52
+# 164 composite codes; RVA 0x25D90 maps code k of this table to face 1001 + k, which RVA 0x5B51F loads as entry k
+# of FACE02.SN2 (faces 1-219 are FACE01.SN2 entries 1-219, entry 0 is blank)
+WIN_FACE_CODES = 0xB5780
+WIN_FACE = 0x1836  # one 64x80 8-bit BMP
+
+
+def win_name(raw: bytes) -> str:
+    """The Windows gaiji 0xF040 + i (glyphs in S2GAIJI.TTE) are the PC-98 ones 0xEB9F + i."""
+    raw = raw[:7].split(b"\0")[0]
+    out, i = bytearray(), 0
+    while i < len(raw):
+        n = 2 if 0x81 <= raw[i] <= 0x9F or 0xE0 <= raw[i] <= 0xFC else 1
+        code = int.from_bytes(raw[i:i + n], "big")
+        out += (code - 0xF040 + 0xEB9F).to_bytes(2, "big") if 0xF040 <= code < 0xF080 else raw[i:i + n]
+        i += n
+    return jp_name(bytes(out))
+
+
+def load_san2_win_persons(game_dir: str) -> list[tuple[int, str]]:
+    """(face code, name): SNDATA01-06.SN2 then the TAIKI records in SAN2.EXE, deduplicated by face code (the
+    PC-98 order, so the ids match)."""
+    persons, seen = [], set()
+
+    def add(rec, face_at):
+        if rec[face_at + 2:face_at + 6] == bytes(4):
+            return False
+        face = int.from_bytes(rec[face_at:face_at + 2], "little")
+        if face not in seen:
+            seen.add(face)
+            persons.append((face, win_name(rec[face_at + 2:face_at + 16])))
+        return True
+
+    for n in range(1, 7):
+        with open(os.path.join(game_dir, "SAN2", f"SNDATA{n:02d}.SN2"), "rb") as f:
+            d = f.read()
+        for i in range(215):
+            if not add(d[WIN_SNDATA_HEADER + i * WIN_SNDATA_SIZE:][:WIN_SNDATA_SIZE], 26):
+                break
+    with open(os.path.join(game_dir, "SAN2", "SAN2.EXE"), "rb") as f:
+        d = f.read()
+    for i in range(420):
+        if not add(d[WIN_TAIKI + i * WIN_TAIKI_SIZE:][:WIN_TAIKI_SIZE], 32):
+            break
+    return persons
+
+
+def win_face_index(exe: bytes, code: int) -> int | None:
+    """Entry in FACE01.SN2 + FACE02.SN2 (0-383) of a face code, as RVA 0x25D90; None for no face."""
+    if code & 0x8000:
+        table = struct.unpack_from("<164H", exe, WIN_FACE_CODES)
+        return 220 + table.index(code) if code in table else None
+    return code if 1 <= code <= 219 else None
+
+
 # ---------------------------------------------------------------- PC-88 (Japanese, see notes/san2.md)
 # KAODATA.DAT (disk C): 219 faces in the DOS KAODATA.DAT layout, then the montage heads of the DOS MONTAGE.DAT
 # with the last two areas swapped: as on PC-98, area 3 (code bits 9-10) is the nose and area 4 the mouth

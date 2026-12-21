@@ -120,6 +120,7 @@ python dekoei.py export genpei-pc98 --game-dir ../games/genpei-pc98 --out <kaoda
 | `san2-pc98`  | 三國志II                       | PC-98      |  352 |  219 |   ○    | [notes/san2.md](notes/san2.md)     |
 | `san2-x68`   | 三國志II                       | X68000     |  352 |  219 |   ○    | [notes/san2.md](notes/san2.md)     |
 | `san2-pc88`  | 三國志II                       | PC-88      |  352 |  219 |   ○    | [notes/san2.md](notes/san2.md)     |
+| `san2-win`   | 三國志II                       | Win 日文版（1998 復刻版） |  352 |  383 |        | [notes/san2.md](notes/san2.md)     |
 | `san3-dos`   | 三國志III                      | DOS 中文版 |  531 |  307 |   ○    | [notes/san3.md](notes/san3.md)     |
 | `san3-pc98`  | 三國志III                      | PC-98      |  531 |  307 |   ○    | [notes/san3.md](notes/san3.md)     |
 | `san3-x68`   | 三國志III                      | X68000     |  531 |  307 |   ○    | [notes/san3.md](notes/san3.md)     |

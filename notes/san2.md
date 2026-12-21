@@ -164,3 +164,19 @@ cd dekoei
 - **檢查**：persons-export 2832 筆、koei-wiki `verify_persons.py` 6843 筆，0 不符。
 - **沒填**：位、信用度、婚姻（畫面有，記錄裡沒找到）、兵士／訓練／武装（劇本起始值，沒匯出）、`died`（遊戲沒有）。
 - **地點名**：地點匯出的 `name` 是 null、借用三国志ツクール的州名；但遊戲畫面會顯示州名（截圖上的「兗州-9」），名稱表還沒找，找到後可以補地點的 `name`。
+
+## Windows 復刻版（`san2-win`，1998）
+
+1998 年的 Windows 95/98 版，原生 Win32（`SAN2.EXE`，畫字用 GDI 的 `TextOutA`／`ExtTextOutA`，外字用 `EnableEUDC` 加光碟附的 `S2GAIJI.TTE`）。和 Steam 版（PC-98 模擬器外殼）不同。來源與 sha1 在 `~/game-library/_original/win/san2-win.txt`，光碟的 ISO 解到 `games/san2-win/`（`SAN2/` 底下是遊戲檔）。2026-12-21 調查，做了 kaodata 匯出 `san2-win`（`dekoei.py export san2-win --game-dir ../games/san2-win`，`kaodata_export.build_san2_win`）。
+
+- **圖都是串接的 8bpp BMP**（每張自帶檔頭與色盤，依 `bfSize` 切）：`FACE01.SN2`（220 張）＋`FACE02.SN2`（164 張）是 64×80 頭像，共 384 張，重畫的 256 色；第 0 張全白。`EVENT01.SN2` 10 張 336×172、`EVENT02.SN2` 6 張 336×160 是事件圖（蝗災、疫病、水災、暴風、暴動、宴會、美女等，EVENT02 有裸露）；`ITEM.SN2` 16 張 96×80 是寶物；`MAINBG`／`MAINBGS` 是 41 州的大地圖（368×480 有州號、276×360 沒有，州是白色、執行時上色）；`HEXBG`／`HEXBGS` 是戰場的畫面框與底；`OPENING`、`ENDLOGO` 是標題與結尾。拆出的 PNG 在 `games/san2-win/extract/bmp/`，總圖 `extract/faces.png`、`faces-2x.png`（標檔內序號）、`events-sheet.png`、`items-sheet.png`、`backgrounds-sheet.png`。
+- **劇本 `SNDATA01–06.SN2`**（13484 bytes）：PC-98 `SNDATAn.CIM` 的同一份資料，改成對齊的 C 結構。表頭少 2 bytes（年份在 +0），人物 255 格 × 44 bytes 從 0x14 起：+0 u16 是下一格的序號（PC-98 是指標），PC-98 的 +2 u16 縮成 1 byte，所以能力等 12 byte 從 +3 起，+15 補 1 byte，之後 +16 起（親族 bitmask、兵士…、+25 生年、+26 頭像碼、+28 姓名 14 bytes）位置和 PC-98 相同。人物表之後的 2244 bytes 長度同 PC-98。
+  - 6 個劇本的頭像碼和 PC-98 逐筆相同（含 bit 15 的組合臉碼），✅ cross。
+  - **頭像碼 → 頭像**（✅ code）：`SAN2.EXE` RVA 0x25D90 把 1–0xDB 原樣回傳，組合臉碼在 0x4B7780（檔案 0xB5780）的 164 項表裡找，第 k 項回傳 0x3E9＋k；RVA 0x5B51F 載入時 ≤1000 讀 `Face01` 第 id 張、其餘讀 `Face02` 第 id−0x3E9 張（每張 0x1836 bytes）。表的前 160 項是排序過的碼，後 4 項（0x819E 孫登、0x82D2 鮑信、0x84E6 曹爽、0x8D4E 孫和）接在後面。所以 PC-98 的組合臉 164 人在這版各有一張整張臉，219＋164＋空白 1 張＝384。重畫的臉沒照組合臉的頭型（看圖比過）。`san2.win_face_index`。
+  - 姓名只有外字不同：Windows 的使用者自訂區 0xF040＋i 就是 PC-98 的 0xEB9F＋i（公孫瓚、劉繇、龐統…），字形在 `S2GAIJI.TTE`；PC-98 重複的琬（0xEBC7）、琮（0xEBC1）在這版都改用前面那個碼（0xF059、0xF05B）。其餘 byte 相同（`san2.win_name`）。
+  - 後登場武將（PC-98 的 `TAIKI.DAT`）在 `SAN2.EXE`：檔案 0xBD760 是同樣的 6 bytes 表頭，0xBD768 起 418 筆 × 52 bytes（PC-98 46 bytes 補齊對齊），頭像碼 +32、姓名 +34。
+  - `san2.load_san2_win_persons`（劇本 1–6、再 TAIKI，以頭像碼去重）讀出 352 人，頭像碼與姓名和 `load_san2_jp_persons`（PC-98）逐筆相同，✅ cross，所以 `id` 與 `nameHistorical` 沿用 PC-98。352 人各對到不同的頭像；沒人用的 31 張是 PC-98 的特殊人物、新君主、女兒那幾張（`SAN2_PORTRAIT_GROUPS`）。
+  - kaodata 匯出：頭像 383 張（去掉空白的第 0 張），`portrait` 是 FACE 項號 −1，`code` 是頭像碼；`pnpm verify` 735 筆 0 不符。
+- **`HEXDATA.SN2`**：和 PC-98 `HEXDATA.DAT` byte 相同，所以 41 張戰場的地形層、布陣層與 32×32 地形圖塊同 PC-98（見上「戰場地圖」）；Windows 版畫戰場時是否另用別的圖塊沒查。
+- **`MAPDATA.SN2`**：`MAPDATAS.SN2`、`MASKDATA.SN2` 和它 byte 相同。檔頭兩個 u32（91440、56716），接著 56716 bytes 的 `HMMP` 區（u32 41＋41 個位移，推定是 41 州的區域遮罩），最後 91440 bytes 看起來是 1bpp 點陣；尺寸與用途未解，🟡。
+- 音樂推定是光碟的 CD 音軌（`KOEICDA.DLL`；MDX 503 MB 只有約 44 MB 是 ISO），沒解。

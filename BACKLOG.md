@@ -9,6 +9,7 @@
 
 ## 待分析遊戲（新增的 killpeople 壓縮檔，現在在 `games/archives/dos/`、`win/`）
 
+- [x] 三國志II Windows 復刻版（1998，NAS 的 `KOEI ＷindowsXP MDX/SAN2.mdx`）— 收進 `~/game-library/_original/win/`（`san2-win.txt`），ISO 解到 `games/san2-win/`，做了 `san2-win` 匯出（352 人、383 張重畫的頭像）；事件圖、大地圖等見 `notes/san2.md`「Windows 復刻版」。同一合集還有三國志III、VI 等 21 片（2026-12-21）
 - [x] 三國志IV 威力加強版 DOS 中文版（`6.10_三國志四加強版_killpeople.rar`）— 已解到 `games/san4pk-dos/`，有 KAODATAP／KAODATA2／NBDATA.SUI；比對 `san4pk-pc98` 後做 `san4pk-dos` 匯出（2026-10-14）
 - [x] 三國志VI 威力加強版 Win 中文版（`5.31_三國志六加強版_killpeople.rar`）— 舊 `sango.san6_face` 有頭像解碼，尚未做 kaodata 匯出（2026-10-14）
 - [x] 三國志孔明傳 Win 中文版（`5.31_三國志孔明傳_killpeople.rar`）— 附 `CRACK.TXT`，主程式 `EKD2.EXE`（2026-10-14）
