@@ -7623,7 +7623,8 @@ DATASETS = {"genpei-dos": build_genpei, "genpei-pc98": lambda game_dir: build_ge
 
 
 # full-colour datasets written as lossless WebP files (spec §5) instead of RGBA blobs
-WEBP_DATASETS = {"san11pk-win", "nobu13pk-win", "santsukuru-win", "san12pk-win", "san13pk-win", "san14pk-win"}
+WEBP_DATASETS = {"san11pk-win", "nobu13pk-win", "santsukuru-win", "san12pk-win", "san13pk-win", "san14pk-win",
+                 "koukai4pk-win"}
 
 
 @click.command(help=f"匯出 kaodata 統一格式資料集 (DATASET: {', '.join(DATASETS)})")
