@@ -124,7 +124,7 @@ ja.wikipedia〈三國志II〉：PC-9801 版 1990-03-23（1989-12 是 PC-8801 原
 ### 頭像與組合臉
 
 - `KAODATA.DAT`（260928 bytes）＝219 張 960 bytes 的頭像（格式同 DOS：64×40 半高、`to_3bpp_indexes`），後面接 50688 bytes 的組合臉零件。
-- **DOS 中文版沿用了這份圖**：219 張頭像中 218 張和 DOS `KAODATA.DAT` 逐 byte 相同，只有 P029（關羽）不同；組合臉零件和 DOS `MONTAGE.DAT` 相同，只有每個頭型裡最後兩個區域的順序對調。
+- **DOS 中文版沿用了這份圖**：219 張頭像中 218 張和 DOS `KAODATA.DAT` 逐 byte 相同，只有 P029（關羽，頭像碼 0x1E）不同：64×40 的 2,560 點改了 547 點，544 點改成色號 2（紅），等於把網點混色的臉塗成紅臉，線條沒動（✅ 逐點比對，2026-12-24）；日文版 PC-88、PC-98、X68000 的關羽都不是紅臉；組合臉零件和 DOS `MONTAGE.DAT` 相同，只有每個頭型裡最後兩個區域的順序對調。
 - 零件表在 `MAIN.COM` 0x3665（每筆 bytes、在臉上的 offset、頭型內 offset 各 5 個 u16）：區域 3 是鼻（頭型內 4608，192 bytes，第 16 列），區域 4 是口（5376，240 bytes，第 22 列）。也就是說 PC-88 和 PC-98／SFC 一樣是 bit 9–10 鼻、bit 11–12 口，是 DOS 移植時把兩區對調（`san2.PC88_MONTAGE_AREAS`）。
 - 色盤：數位 8 色，色號意義同 PC-98（`#000000 #00FF00 #FF0000 #FFFF00 #0000FF #00FFFF #FF00FF #FFFFFF`，`to_3bpp_indexes` 順序），palette id `pc88`。
 
