@@ -21,12 +21,26 @@
 
 ## 人物
 
-- 原始劇本推定在 SANGOKU.OVL 裡（檔案有加密，見「磁碟 A 的加密」；解開後還沒找劇本）（`PACKDATA.DAT` 是插圖，見「事件、插圖」）。人物改從 `SAVEDATA` 讀（`san1.load_san1_pc98_persons`）：
-  - 前 300 bytes 是 10 × 30 bytes 的存檔槽標頭，之後是 10 個 22904 bytes 的槽（之後 64600 bytes 不明）。
+- 人物從 `SAVEDATA` 讀（`san1.load_san1_pc98_persons`）（`PACKDATA.DAT` 是插圖，見「事件、插圖」）：
+  - 前 300 bytes 是 10 × 30 bytes 的存檔槽標頭，之後是 10 個 22904 bytes 的槽，最後 64600 bytes 是 5 個內建劇本（見下方「內建劇本」）。
   - 槽 k 的人物表在 300 ＋ 22904k ＋ 0x1096，255 筆 × 34 bytes（匯出讀槽 0）。舊筆記把槽長寫成 29364，所以以為其他槽是亂的。
   - 這份 SAVEDATA 的日期是 1991-08-15，有玩家存檔（槽名 "YAWARA!" 等），換一份磁碟映像時要重新確認。
 - 記錄 34 bytes：+0 讀音（8 bytes 半形片假名，不匯出）、+8 姓名（3 個 little-endian JIS word）、+14 年齡、+15–20 能力、+22 u16 頭像碼、+26 城、+27 勢力。
 - 255 個頭像碼和英文 DOS 版 `SINADATA.DAT` 5 個劇本完全一致，所以頭像碼不隨劇本變，從存檔取可行。
+
+### 內建劇本（`SAVEDATA` 尾端）
+
+開新遊戲時的 5 個劇本不在 `SANGOKU.OVL` 或 `PACKDATA.DAT`，而是 `SAVEDATA` 從 229340（300 ＋ 10 × 22904）起的 5 塊，每塊 12920 bytes，明文，到檔尾剛好用完。2026-12-24 應 koei-zh 的請求（`docs/backlog/san1-pc98-packdata-scenarios.md`）查出。
+
+- 塊內：+0 u16 劇本號 1–5，+8 u16 年份 189、195、201、208、215（和 DOS `SINADATA.DAT` 相同）。
+- +4032：15 州 × 12 bytes，+0 讀音（8 bytes 半形片假名）、+8 名字（2 個 little-endian JIS word）。
+- +4212：256 筆 × 34 bytes 的人物，記錄格式同上（+0 讀音、+8 姓名 3 個 JIS word）。第 0 筆和第 1 筆都是曹操，第 255 筆（+12882）是楊儀；`SANMAIN.EXE` 0x6BA2 的初始人物表也是這樣排。
+- 5 塊的 256 個姓名都和 `SANMAIN.EXE` 0x6BA2 的表逐筆相同。
+- ✅ cross：
+  - 劇本號與年份和 DOS 版一致。
+  - Steam 版 B 片 `SAVEDATA` 的這 64600 bytes 和 `games/san1-pc98/SAVEDATA` 的 byte 相同。
+  - 第三方的 Steam 中文化補丁（光聊游戏 v1.0.2，manifest 寫「builtin_scenarios: 5」，更新日誌寫「五個內建劇本的 1355 個名稱欄」）在 B 片只改了這 5 塊，每塊 1256 bytes，全部落在讀音欄裡：256 個人物、15 州，每塊 271 欄 × 5 ＝ 1355。名字的 JIS 欄沒改。
+- 沒有校驗碼：上面那個補丁只改了讀音欄，沒動其他 byte。遊戲讀這幾塊的程式沒有追；開新遊戲讀的就是這幾塊，是從補丁的改法推出來的，🟡。
 - 外字：JIS 0x7620–0x7672，字形在 `KANJIF.DAT` 的 0x4000 ＋ 32 ×（碼 − 0x7620），看字形判讀，見 `san1.PC98_GAIJI`。0x766D 起是地名用字，人名沒用到。
 - 夏侯尚的「尚」存成 0xBE30（多了 bit 15），讀的時候 `& 0x7FFF`，原因不明。
 - 順序和 `san1-fc` 相同，`id` 也照 FC 從 1 起算。和 FC 寫法不同的 10 人照遊戲寫法：干禁、旬攸、許収、蔡仲、雷同、李湛、諸葛謹、刑道栄、鮑龍、沙摩可，以及和 FC 相同的尚寵（向寵）。都是錯字，依 `nameHistorical` 規則（見 CLAUDE.md）填史書寫法（`SAN1_PC98_NAME_HISTORICAL`，12 筆）。陳嬉（197）是吉川英治《三國志》的人物（望蜀の巻「一掴三城」），正史、《三國演義》都沒有，不填；koei-wiki 匯出標「吉川版人物」（`kaodata_export.YOSHIKAWA_NAMES`）。
@@ -39,7 +53,7 @@ cd dekoei
 ../.venv/bin/python dekoei.py persons-export san1-pc98 --game-dir ../games/san1-pc98 --out ../export/koei-wiki/persons --places ../export/koei-wiki/places
 ```
 
-`wiki_san1.py`，koei-persons/1，255 人，`id` 同 kaodata `san1-pc98`（1–255，FC 順序）。PC-98 的劇本檔加密還沒解，所以姓名、讀音取 PC-98 `SAVEDATA` 槽 0，其他取 DOS 英文版 `SINADATA.DAT` 的 5 個劇本（每劇本 12490 bytes，+0 劇本號，+8 u16 年份 189、195、201、208、215；人物在 +4326）。兩邊頭像碼 255/255 相同（`wiki_stats.stats_san1_pc98` 有 assert）。
+`wiki_san1.py`，koei-persons/1，255 人，`id` 同 kaodata `san1-pc98`（1–255，FC 順序）。寫這段時還沒找到 PC-98 的內建劇本（2026-12-24 才在 `SAVEDATA` 尾端找到，見「內建劇本」，匯出還沒改用），所以姓名、讀音取 PC-98 `SAVEDATA` 槽 0，其他取 DOS 英文版 `SINADATA.DAT` 的 5 個劇本（每劇本 12490 bytes，+0 劇本號，+8 u16 年份 189、195、201、208、215；人物在 +4326）。兩邊頭像碼 255/255 相同（`wiki_stats.stats_san1_pc98` 有 assert）。
 
 - `name`、`stats`：和 `stats/san1-pc98.jsonl` 相同（✅ 逐筆比過）。錯字照遊戲，史書寫法（`SAN1_PC98_NAME_HISTORICAL` 12 人）寫在 `notes`。
 - `reading`：`SAVEDATA` 記錄 +0 的半形片假名轉平假名（最長 7 字，沒有截斷），照遊戲寫法（諸葛謹＝しょかつきん）。
@@ -144,7 +158,7 @@ cd dekoei
 
 ## 下一輪候選
 
-- `SANGOKU.OVL` 解密後的內容（原始劇本、事件訊息、組合臉程式、戰場地形圖案）— 前置：已可用 `san1.read_pc98_file` 讀；做法：照 DOS 英文版 `SAN.OVL` 的函式（同一套 PLINK86 overlay）比對找位址。
+- `SANGOKU.OVL` 解密後的內容（事件訊息、組合臉程式、戰場地形圖案；原始劇本在 `SAVEDATA` 尾端，見「內建劇本」）— 前置：已可用 `san1.read_pc98_file` 讀；做法：照 DOS 英文版 `SAN.OVL` 的函式（同一套 PLINK86 overlay）比對找位址。
 - 用 15 州地圖（block 70）核對各國所屬的州（現在取自 FC）— 前置：無；做法：兩張圖海岸線相同，取各國 `pos` 在州圖上的顏色。試過一次 5×5 取樣，州圖是兩色網點、國號字會蓋到，結果大致相符但不乾淨，要改成整塊區域的顏色統計。
 - 大地圖的色盤 — 前置：主畫面的截圖。
 
