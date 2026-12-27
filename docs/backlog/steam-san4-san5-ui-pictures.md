@@ -1,5 +1,5 @@
 ---
-status: new
+status: done
 created: 2026-12-27
 from: koei-zh
 sources:
@@ -37,3 +37,25 @@ koei-zh 的中文化補丁在實機上找到三處畫在圖上的日文或排版
 
 - 在 game.dll 裡攔繪圖、執行時蓋上中文字：要找出畫按鈕的程式位址，比直接改圖麻煩，而且只能在 koei-zh 的繪字層用。
 - 標題選單的空格保持原樣：使用者覺得和沒有空格的「音效模式」按鈕不一致，希望去掉。
+
+## 現況（2026-12-27）
+
+- ✅ 1、2 完成：`dekoei/steam_san_ui.py`（`export` 解成索引色 PNG＋`layout.csv`，`import` 寫回原格式，檔案大小不變；原樣寫回逐 byte 相同）。格式與證據見 `notes/san5.md`「Steam 版音效模式」、`notes/san4.md`「Steam 版音效模式」。
+  - V `SOUNDGRP.S5`：四顆字按鈕在 0x15A0 的 640×400 前景（part `screen`），色號 0 透明、背景會透出來；另有圖示按鈕、曲號數字、800×592 背景。
+  - IV：`SMODE1.S4` 就是整張 640×400 畫面（含四顆字按鈕）；`SMODE2.S4` 是圖示按鈕與數字，沒有字。
+  - 按鈕字是整張畫面的一部分，沒有另外疊字。色盤在 EXE（B、R、G 順序），PNG 已內嵌。
+- 3 的結論和原本的假設不同：標題選單的「開 始 新 遊 戲」不是 `BTNGRP.S5` 的圖，而是 `MESSAGE.S5` 第 13 段 #6–#12 的文字（DOS 中文版原文就有字間空格；日文版是「新しくゲームを始める」前後補空白）。DOS 中文版 `BTNGRP.S5` 整份看過，沒有這幾個字。要去掉空格，改 koei-zh 用的 MESSAGE.S5 譯文即可 🟡（兩版文字 cross，沒找到 EXE 取這幾則的程式）。
+
+## 下一步
+
+- koei-zh：用 `steam_san_ui.py export` 取 PNG，畫好中文字後 `import`，把 `<OUT>/SOUNDGRP.S5`、`SMODE1.S4` 放進補丁。RGB 圖只能用色盤裡的顏色（不相符會報錯）；用索引色編輯器最省事。
+- koei-zh：標題選單改 MESSAGE.S5 第 13 段 #6–#12 的譯文，先在實機確認換了 MESSAGE.S5 之後標題字確實跟著變。
+
+## 負面結論
+
+- 在 BTNGRP 裡找標題按鈕：找不到，字在 MESSAGE.S5。只有實機證明換 MESSAGE.S5 標題不變時才值得回頭查 BTNGRP。
+
+## 未收尾
+
+- BTNGRP 的完整位移表沒做（已知部分記在 `notes/san5.md`），`steam_san_ui.py` 沒收 BTNGRP；koei-zh 不再需要時就不做。
+- 還沒通知 koei-zh（要寫到 koei-zh 的 inbox 或 backlog，需要使用者同意）。

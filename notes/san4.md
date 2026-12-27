@@ -344,3 +344,19 @@ cd dekoei
 - 事件腳本與觸發條件。
 - 音樂：`MUSIC.S4`、`OPMUSIC*`、`EDMUSIC*`、`PCM.S4` 沒有依 re-common §10 轉檔。
 - 其餘頭像、人物、戰場圖、開場、結局、都市畫面已經匯出；原始檔要登記到 `_original/pc98/`。
+
+## Steam 版音效模式：SMODE1.S4、SMODE2.S4（2026-12-27）
+
+Steam 日文版 `San4WPK.exe`（appid 521730）的 SOUND CHECK MODE 畫面，版面和三國志V 相同。解出與寫回用 `dekoei/steam_san_ui.py`，用法、SteamStub 的解法見 `notes/san5.md`「Steam 版音效模式」。本節位址是 `San4WPK.exe` 的 VA。檔案都是固定位移、沒有壓縮，寫回時大小不能變。
+
+| 檔 | 位移 | 內容 | 證據 |
+|---|---|---|---|
+| `SMODE1.S4` | 0 | 整個 640×400 畫面（4 bit packed planar，分兩條 640×200 讀，0x4b0e9f），含右邊四顆字按鈕「選曲」「演奏」「中断」「サウンドモード終了」 | ✅ code |
+| `SMODE2.S4` | 整檔 0x1A70 | 0x4b0f21 整檔讀進緩衝區 | ✅ code |
+| | 0x0200–0x08FF | 5 顆圖示按鈕：POWER、STOP、PLAY 各 32×32，▲、▼ 各 16×16。0x4b1372 畫第 i 顆，來源 0x4ee174[i]（0x200、0x400、0x600、0x800、0x880），位置 (0x4ee138[i], 0x4ee14c[i])＝(232,112)、(192,208)、(232,208)、(192,160)、(192,176)，寬高都是 0x4ee160[i] | ✅ code |
+| | 0x0B00–0x11FF | 同上 5 顆的按下狀態（來源＋0x900） | ✅ code |
+| | 0x1290 | 曲號數字 0–9，16×18，0x4b0fe2 畫在 (224,170)、(240,170) | ✅ code |
+| | 0x0000、0x0900 | 32×32 的「TUNE」按鈕（一般、按下），音效模式的程式沒畫 | 【推，看圖】 |
+| | 0x1200 | 16×18、七段全亮的「8」，程式沒畫；0x1A30 起 0x40 bytes 沒解 | 【推，看圖】 |
+
+- 色盤：`San4WPK.exe` 0xEE108 的 16 色，每色 3 bytes、每 byte 4 bit（0x483a7e 左移 4 位），順序 B、R、G；表放在硬體色號 16–31（0x533f98＋0x30），經 0x432c13 寫進 DirectDraw 的 PALETTEENTRY：byte 0→B、byte 1→R、byte 2→G ✅ code。

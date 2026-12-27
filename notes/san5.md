@@ -305,3 +305,49 @@ cd dekoei
 - MAP256 當作 64 寬逐列排：錯。它是 16 寬 × 592 列一欄，共 50 欄；要先讀 0x88540 才看得出來。
 - MAINMAP 試了 rcp、cpr 等手猜的排法：都錯。它是每欄 4 個 plane 依序排；先對截圖的結構才定下來。
 - END1 試了 640／480／320／240／160 寬與 6 種 plane 排法：都對不上。它是 40×48 的格加遮罩；要先讀懂畫法才值得重試。
+
+## Steam 版音效模式：SOUNDGRP.S5（2026-12-27）
+
+Steam 日文版 `San5WPK.exe`（appid 521750）才有的 SOUND CHECK MODE 畫面。解出與寫回用 `dekoei/steam_san_ui.py`（三國志IV 的 `SMODE1.S4`、`SMODE2.S4` 也在裡面，見 `notes/san4.md`）：
+
+```sh
+cd dekoei
+../.venv/bin/python steam_san_ui.py export ../games/steam/521750 <OUT>          # <OUT>/SOUNDGRP.S5/*.png、layout.csv
+../.venv/bin/python steam_san_ui.py import ../games/steam/521750 <OUT> <PATCHED> # 有 PNG 的部分換掉，寫到 <PATCHED>/SOUNDGRP.S5
+```
+
+PNG 是索引色、內嵌遊戲色盤；寫回時索引色 PNG 直接取色號，RGB(A) PNG 依色盤完全相符的顏色換成色號（不相符就報錯）。原樣寫回逐 byte 相同。
+
+### 格式
+
+本節位址是 `San5WPK.exe` 的 VA（解 SteamStub 後讀，方法見下）。0x4904a0 開檔、依序讀各段；每段都是固定位移與大小，所以**寫回時檔案大小不能變**。沒有檔頭、沒有壓縮。
+
+| 位移 | 大小 | 內容 | 證據 |
+|---|---|---|---|
+| 0x0000 | 0x800 | 音響本體上的 5 顆圖示按鈕，32 寬：POWER、STOP、PLAY 各 32×32，▶▶｜、｜◀◀ 各 32×16。0x490360 畫第 i 顆，來源 0x4c4f3c[i]（0、0x200、0x400、0x600、0x700），位置 (0x4c4f00[i], 0x4c4f14[i])＝(288,112)、(248,208)、(288,208)、(248,176)、(216,176)，高 0x4c4f28[i] | ✅ code |
+| 0x0800 | 0x800 | 同上 5 顆的按下狀態（來源＋0x800） | ✅ code |
+| 0x1000 | 0x5A0 | 曲號數字 0–9，16×18（0x90 bytes），0x4900f0 畫在 (288,168)、(304,168) | ✅ code |
+| 0x15A0 | 0x1F400 | 640×400 的前景，分兩條 640×200 讀，畫在畫面中央；右邊四顆字按鈕「選曲」「演奏」「中断」「サウンドモード終了」就在這張圖裡，不是另外疊的 | ✅ code |
+| 0x209A0 | 0x73A00 | 800×592 的背景，每點 1 byte，分 16 條 800×37 讀，畫在畫面中央 | ✅ code |
+
+- 4 bit 的部分是 packed planar：一列內每 8 點 4 bytes（plane 0＝bit 0），同 `san5_extras.rcp`。
+- 前景用繪圖模式 4（0x41bd60 設、0x41f820 畫）：色號 0 不畫，所以背景會從色號 0 的地方透出來 ✅ code。數字和按鈕用模式 0（照畫）。
+- 色盤：`San5WPK.exe` 0xC4B60 的 256 色表，每色 3 bytes，順序 B、R、G（0x41e000 把 byte 0 寫進 RGBQUAD 的 B、byte 1 寫進 R、byte 2 寫進 G；PALETTEENTRY 那份也一致）✅ code。表的第 k 色放在硬體色號 k＋16（0x41f4d0、0x41e000 在非 7 號模式加 0x10），所以 4 bit 的點 v 用第 v 色，背景的 byte b 用第 b−16 色（背景用到 33–244）✅ code；畫出來是暖色調的封面畫，色號減 16 前後都看過。
+- **標題選單不是圖**：DOS 中文版的「開 始 新 遊 戲」等 7 項是 MESSAGE.S5 第 13 段 #6–#12 的文字（日文版是「新しくゲームを始める」等，前後補半形空白置中）。DOS 中文版 `BTNGRP.S5` 整份攤開看過，沒有這幾個字。所以標題選單的字距要改 MESSAGE.S5 的譯文，不是 BTNGRP 🟡：只對過兩版 MESSAGE.S5 的文字（cross），沒找到 EXE 取這幾則的程式（訊息號推定是「段 << 8｜序號」，0x49ae5d 的 0x3312＝第 51 段 #18 是的盧的對白，對得上；但 0x0d06–0x0d0c 在程式裡搜不到）。
+
+### BTNGRP.S5（Steam 版，已知部分）
+
+- 0x4913c0 整檔（0xB240 bytes）讀進緩衝區 0x4dd0fc 的 0，`GRAPH.S5` 接在 0xB240 之後 ✅ code。
+- 按鈕類別的建構函式 0x485a00（vtable 0x4ade4c）：參數 id、x、y、寬、高、一般狀態的位移、按下狀態的位移、旗標；圖固定取自 0x4dd0fc ✅ code。35 個呼叫點，大多是 40×20（0x190 bytes），一般、按下兩張相鄰：0x3680／0x3810、0x39A0（決定）／0x3B30（中止），以及從 0x3680、0x6780 起每 0x320 一顆的連續按鈕；20×20 的有 0x30C0／0x31B0、0x32A0／0x3390；0x3570 起是 24×20 的小圖示（0x47f210）。
+- 開頭是 40×20 的主指令按鈕（移動、戦争、君主、情報、機能、担当、休養、外交、軍事、計略、人事、特殊、内政，一般／按下）【推，看圖】；後段大部分是 32×16 的指令字。完整的位移表沒做，`steam_san_ui.py` 也還沒收 BTNGRP。
+
+### 靜態分析的方法
+
+- `San5WPK.exe`、`San4WPK.exe` 都包了 SteamStub 3.1（x86，`.bind` 段），`.text` 加密。檔頭同 `notes/koukai4.md`「靜態分析的方法」：進入點前 0xF0 bytes、XOR 鏈、+0x58 AES 金鑰、+0x78 IV（先 ECB 解一次）、+0x88 被偷走的 16 bytes，`.text`＝AES-256-CBC（偷走的 16 bytes＋原本內容）。OEP：三國志V 0xA059A，三國志IV 0xCE5ED。`.rdata`、`.data` 沒加密，表格的值可以直接從原檔讀（VA＝檔案位移＋0x400000）。解開的副本只放 scratch，不留存。
+- 字串引用：`C:SOUNDGRP.S5` 在 0x4c4b50（0x4904c2 push），`A:BTNGRP.S5` 在 0x4c43d8（0x4913c4 push）；三國志IV 的 `E:SMODE1.S4`、`E:SMODE2.S4` 在 0x4ee0c4、0x4ee0d0。
+- RTTI 的類別名（`.?AVSoundModeWindow@@` 等）可以用來找 vtable，再找建構函式。
+
+### 負面結論
+
+- 在加密的 `.text` 裡找字串位址的引用：找不到，要先解 SteamStub。
+- 用「相鄰列相等」或掃寬度找 BTNGRP 裡的標題按鈕：找不到，因為標題選單的字根本不在圖裡（見上）。
