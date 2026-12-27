@@ -400,3 +400,28 @@ def bio_names(game_dir):
 
 BIO_LANG = "zh-Hant"
 SKIPPED = []  # 列伝 entries without a slot, filled by _bios
+
+
+# koei-scenarios/1. The text header of each SCENARIO_PK/sceda??.n14 (Traditional Chinese, Big5 with GAIJI): description
+# at 0x1C, title at 0x1C5, year u16 at 0x498, a kind byte at 0x49A (0 in the historical ones, 2 in 07 群雄集結, 6 in the
+# tutorial 01), month byte at 0x49D (🟡, not checked against the game), scenario number at 0x49E. The base game's
+# SCENARIO/ holds sceda01-07 only, so 16-19 are the PK additions. 01 is the tutorial, not in the persons export.
+DESCRIPTION, KIND_BYTE, MONTH = 0x1C, 0x49A, 0x49D
+NO_PERSONS = {1}
+
+
+def scenario_rows(game_dir):
+    base = {n.lower() for n in os.listdir(os.path.join(game_dir, "SCENARIO"))}
+    rows = []
+    for s in ["01"] + SCENARIOS:
+        raw, _ = _decode(os.path.join(game_dir, "SCENARIO_PK", _name(game_dir, s)))
+        n, flag, pk = int(s), raw[KIND_BYTE], f"sceda{s}.n14" not in base
+        kind = {0: "史實", 2: "假想", 6: "教學"}[flag]
+        rows.append({"id": n, "name": text(raw[TITLE:TITLE + 40]), "year": u16(raw, YEAR), "month": raw[MONTH],
+                     "kind": kind, "group": "PK" if pk else None, "description": text(raw[DESCRIPTION:TITLE]),
+                     "uncertain": ["month"],
+                     "notes": f"名稱、說明、年取 SCENARIO_PK/sceda{s}.n14 的檔頭（Steam 只有繁中版，沒有日文名稱）；"
+                              f"月是檔頭 0x49D 的 byte，沒和遊戲畫面對過；種類照檔頭 0x49A（{flag}）"
+                              + ("；本篇的 SCENARIO/ 只有 01–07，這個劇本是威力加強版追加的" if pk else "")
+                              + ("；教學劇本，人物匯出沒有收" if n == 1 else "")})
+    return rows

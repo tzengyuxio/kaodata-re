@@ -328,3 +328,27 @@ def places(game_dir, out_dir):
         row["notes"] = notes
         rows.append(row)
     return rows
+
+
+# koei-scenarios/1: names and months from the Nobunaga7WPK.exe scenario list (0x1277B4-0x12789C, ten「1551年  4月
+# うつけ者家督を継ぐ」strings listed backwards; the years match SNDATA01-10 +0 in order); message.nb7 part 1 strings 0-9
+# hold the same titles (scenario 10 there is 全国統一前夜). The 中文視窗版 Nobu7.exe (../nobu7-win) lists only 1-5
+# (「1551年 4月　傻瓜繼承家業」…), so 6-10 are the PK additions and have no Chinese name. No description found.
+def scenario_rows(game_dir):
+    def menu(data, enc, pattern):
+        return [(int(y), int(m), t.decode(enc).strip()) for y, m, t in re.findall(pattern, data)]
+    ja = menu(read_file(os.path.join(game_dir, "Nobunaga7WPK.exe")), "cp932",
+              rb"(1[56]\d\d)\x94N *(\d+)\x8c\x8e ([^\0]+)\0")[::-1]
+    zh = menu(read_file(os.path.join(game_dir, "..", "nobu7-win", "Nobu7.exe")), "big5",
+              rb"(1[56]\d\d)\xa6~ *(\d+)\xa4\xeb\xa1\x40([^\0]+)\0")
+    rows = []
+    for k, data in enumerate(_scenarios(game_dir), 1):
+        year, month, title = ja[k - 1]
+        assert year == struct.unpack_from("<H", data)[0]
+        pk = k > len(zh)
+        rows.append({"id": k, "name": title if pk else zh[k - 1][2], "nameJa": title, "year": year, "month": month,
+                     "kind": "史實", "group": "PK" if pk else None,
+                     "notes": "日文名稱與年月取 Nobunaga7WPK.exe 的劇本清單（0x1277B4 起，倒著排）；" +
+                              ("中文版（中文視窗版，無威力加強版）沒有這個劇本，name 用日文；威力加強版追加的劇本（中文版只有 1–5）"
+                               if pk else "中文名稱取中文視窗版 Nobu7.exe 的劇本選單") + "。說明文沒找到。"})
+    return rows

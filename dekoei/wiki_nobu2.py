@@ -47,3 +47,11 @@ def places(game_dir, out_dir, disk="DISK_A.D88"):
                               "17 國劇本另有一組國，沒有匯出。戰場圖 HEXMAP.50 是每國一張（打哪一國用那一國的圖），"
                               "PC-88 的圖塊沒解，沒有輸出圖。地圖座標只有各地方地圖上的位置，單位沒確認，沒有輸出。"})
     return rows
+
+
+# koei-scenarios/1. The game has no scenario titles: the start asks 「１：１７ヶ国　、　２：５０ヶ国」 (ODA.OVL 0xDF2D),
+# two modes of the one 1560 scenario; the persons export has the 50 國 one only. Start month, description not found.
+def scenario_rows(game_dir):
+    return [{"id": "50國", "name": "５０ヶ国", "year": NOBU2_YEAR, "kind": "史實",
+             "notes": "遊戲沒有劇本名，開局只問「１：１７ヶ国　、　２：５０ヶ国」（ODA.OVL 0xDF2D），名稱取這個選項。"
+                      "17 國是同一個 1560 年局面的另一種模式，人物匯出沒有收，這裡也不列。開始月與說明文沒找到。"}]

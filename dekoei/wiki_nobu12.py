@@ -336,3 +336,28 @@ def persons(game_dir):
         row["notes"] = "".join(notes)
         rows.append(row)
     return rows
+
+
+# koei-scenarios/1. The plain header of each sceda??.n12: u32 0xCB, NOBU12SCENARIOVERSION02, the description at 0x1C
+# and the title at 0x1C5 (Shift-JIS, NUL-ended), the year u16 at 0x2A0, the month byte at 0x2A5 (🟡: 02 is 9, as its
+# description says 1561年9月; 01 is 5 although its description says 春) and the scenario number at 0x2A6. Only the
+# Japanese release exists. 05 and 12 end their descriptions with 【仮想シナリオ】; 10-12 are the PK additions (file
+# numbers start again at 10).
+TITLE, DESCRIPTION, MONTH = 0x1C5, 0x1C, 0x2A5
+
+
+def scenario_rows(game_dir):
+    rows = []
+    for s in SCENARIOS:
+        with open(os.path.join(game_dir, f"sceda{s}.n12"), "rb") as f:
+            head = f.read(0x2A8)
+        n, text = int(s), cstr(head[DESCRIPTION:TITLE])
+        rows.append({"id": n, "name": cstr(head[TITLE:YEAR]), "year": struct.unpack_from("<H", head, YEAR)[0],
+                     "month": head[MONTH], "kind": "假想" if "【仮想シナリオ】" in text else "史實",
+                     "group": "PK" if n >= 10 else None,
+                     "description": text.replace("【仮想シナリオ】", "").rstrip("　 "),
+                     "uncertain": ["month"] + (["group"] if n >= 10 else []),
+                     "notes": f"名稱、說明、年取 sceda{s}.n12 的檔頭（日文版，沒有中文版）；月是檔頭 0x2A5 的 byte，"
+                              "只有劇本 2 能和說明（1561年9月）對上。種類照說明結尾的【仮想シナリオ】"
+                              + ("；10–12 是威力加強版追加的劇本（依檔號另起推定）" if n >= 10 else "")})
+    return rows

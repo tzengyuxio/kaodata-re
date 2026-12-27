@@ -196,3 +196,12 @@ def stats(game_dir, dos_dir=None):
         rec = data[san1.DOS_PERSONS + i * 32:san1.DOS_PERSONS + (i + 1) * 32]
         out.append((i + 1, name, dict(zip(SAN1_STATS, rec[13:18]))))
     return out
+
+
+# koei-scenarios/1: only the year is known (DOS SINADATA.DAT +8); names, months and descriptions not found
+# (notes/koei-scenarios.md). All five are historical start positions (189-215).
+def scenario_rows(game_dir):
+    from scenarios_export import unnamed
+    return [unnamed(k + 1, year, "史實", "劇本名稱、開始月與說明文在遊戲檔裡都還沒找到；年份取 DOS 版 SINADATA.DAT。"
+                    "種類依年份與君主配置判斷")
+            for k, (year, _) in enumerate(_scenarios(game_dir))]

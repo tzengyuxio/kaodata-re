@@ -324,3 +324,27 @@ def stats(game_dir):
     chars = {p["id"]: p["name"] for p in sango.load_san11_persons(sce)
              if p["id"] not in empty and p["id"] not in K.SAN11PK_WIN_ROLES}
     return _pick(sango.load_san11_stats(sce), sango.SAN11_STATS, chars)
+
+
+# koei-scenarios/1. The header has no 史実/仮想 flag that we found (+0x5E is 1 in all 14); the kind is judged from the
+# description: 英雄集結, 何進包囲網 (何進 makes himself emperor) and 女の戦い (it calls itself 仮想シナリオ) are hypothetical.
+# +0x70 is the description (cp932 / cp950, NUL-terminated, space-padded).
+HYPOTHETICAL = {8, 12, 14}
+
+
+def scenario_rows(game_dir):
+    rows = []
+    for n, name, d, year, month, title in scenarios(game_dir):
+        zh = read_file(os.path.join(_zh_dir(game_dir), "SCEN000.s11" if n == 1 else name))
+        title_zh = zh_text(zh[0x5F:0x70].split(b"\0")[0])
+        rows.append({"id": n, "name": title_zh, "nameJa": title if title != title_zh else None, "year": year,
+                     "month": month, "kind": "假想" if n in HYPOTHETICAL else "史實",
+                     "description": zh_text(zh[0x70:].split(b"\0")[0]).rstrip(),
+                     "descriptionJa": d[0x70:].split(b"\0")[0].decode("cp932").rstrip(),
+                     "group": "PK" if n > 8 else None,
+                     "uncertain": ["kind"] + (["group"] if n > 8 else []),
+                     "notes": "名稱、年月、說明取劇本檔表頭（繁中版、日文版）。劇本檔裡沒找到史實／假想的旗標，"
+                              "依說明判斷：英雄集結、何進包圍網（何進稱帝）、女流之戰（說明自稱假想劇本）是假想"
+                              + (f"；9–14 推定是威力加強版追加的劇本（檔名 {name} 和本篇的 SCEN001–007 大小寫寫法不同）"
+                                 if n > 8 else "")})
+    return rows

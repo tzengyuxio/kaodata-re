@@ -320,3 +320,26 @@ def bio_names(game_dir):
 
 
 BIO_LANG = "zh-Hant"  # biography.py: the 列傳 are read from the Chinese release
+
+
+# koei-scenarios/1: years from SNDATA.S4 (YEAR); names, months and descriptions not found. Kinds judged from the rulers
+# of the persons export: 7 (189, 曹操 alone besides the four tribes) and 8 (190, only 曹操 孫堅 劉備) are hypothetical;
+# 10 (237, all 400 people in one city under 劉諶) is no starting position and has no people in the persons export.
+NO_PERSONS = {10}
+
+
+def scenario_rows(game_dir):
+    from scenarios_export import unnamed
+    common = "劇本名稱、開始月與說明文在遊戲檔裡都還沒找到；年份取 SNDATA.S4。"
+    rows = []
+    for k, (year, _, _) in enumerate(_scenarios(game_dir), 1):
+        if k == 10:
+            rows.append(unnamed(k, year, "其他", common + "這個劇本的 400 人全在同一城、同一君主（劉諶）之下，"
+                                "不是開局配置（用途沒查，可能是編輯或結局用），人物匯出沒有收", group="PK"))
+            continue
+        kind = "假想" if k in (7, 8) else "史實"
+        why = {7: "189 年除四個異民族外只有曹操一個君主", 8: "190 年只有曹操、孫堅、劉備三個君主"}.get(k, "依年份與君主配置")
+        rows.append(unnamed(k, year, kind, common + f"種類依君主配置判斷（{why}）" +
+                            ("；7–10 是威力加強版追加的劇本（依檔內順序推定）" if k > 6 else ""),
+                            group="PK" if k > 6 else None, uncertain=("kind", "group") if k > 6 else ("kind",)))
+    return rows

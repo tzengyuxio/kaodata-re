@@ -273,3 +273,36 @@ def bio_names(game_dir) -> dict[int, str]:
 
 
 BIO_LANG = "zh-Hant"  # biography.py: the 列傳 are read from the Chinese release
+
+
+# koei-scenarios/1. Names (Big5) at SAN6.EXE 0x34D338: numbered pairs, 主劇本 1-7, 歷史劇本 1-7, "０ 單挑", 主劇本 8-10,
+# 歷史劇本 8-12, which in that order match the years of SNDATA01-23 (the mapping is inferred). Year and month from each
+# file's header. 15 is the 單挑 mode's data (not a starting position, no people in the persons export).
+NAMES_AT = 0x34D338
+NO_PERSONS = {15}
+
+
+def scenario_rows(game_dir):
+    with open(os.path.join(game_dir, "SAN6.EXE"), "rb") as f:
+        exe = f.read()
+    strings = [s.decode("cp950") for s in [s for s in exe[NAMES_AT:NAMES_AT + 1400].split(b"\0") if s][:46]]
+    names = strings[1::2]
+    groups = ["主劇本"] * 7 + ["歷史劇本"] * 7 + [None] + ["主劇本"] * 3 + ["歷史劇本"] * 5
+    rows = []
+    for n, (name, group) in enumerate(zip(names, groups), 1):
+        with open(os.path.join(game_dir, f"SNDATA{n:02}.S6"), "rb") as f:
+            d = f.read(4)
+        common = (f"名稱取 SAN6.EXE 的劇本選單字串（繁中版），選單編號「{strings[2 * n - 2]}」；"
+                  "字串順序和 SNDATA01–23 的年份一一對得上，但檔號對名稱是推定。年月取劇本檔表頭；說明文沒找到")
+        if n == 15:
+            rows.append({"id": n, "name": name, "year": u16(d, 0), "month": u16(d, 2), "kind": "單挑",
+                         "uncertain": ["name"],
+                         "notes": common + "。這是單挑模式的資料（5 個君主，其他人全部現役），不是開局配置，人物匯出沒有收"})
+            continue
+        rows.append({"id": n, "name": name, "year": u16(d, 0), "month": u16(d, 2), "kind": "史實",
+                     "group": "PK" if n > 15 else group,
+                     "uncertain": ["name", "kind"] + (["group"] if n > 15 else []),
+                     "notes": common + f"。遊戲分成主劇本與歷史劇本（這個是{group}），兩種都是史實局面，種類依此判斷"
+                              + ("；16–23 是威力加強版追加的劇本（選單字串在「０ 單挑」之後另起主劇本 8–10、歷史劇本 8–12，"
+                                 "依此推定）" if n > 15 else "")})
+    return rows

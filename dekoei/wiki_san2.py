@@ -308,3 +308,16 @@ def stats(game_dir):
     names = san2.load_san2_jp_persons(game_dir, False)
     assert len(names) == len(out)
     return [(i, name, s) for i, ((_, name), s) in enumerate(zip(names, out))]
+
+
+# koei-scenarios/1: year from SNDATAn.CIM (+2, plus 1), January (capture); names and descriptions not found
+# (notes/koei-scenarios.md; the PC-98 menu is probably a picture).
+def scenario_rows(game_dir):
+    from scenarios_export import unnamed
+    rows = []
+    for n in range(1, 7):
+        with open(os.path.join(game_dir, f"SNDATA{n}.CIM"), "rb") as f:
+            year = u16(f.read(4), 2) + 1
+        rows.append(unnamed(n, year, "史實", "劇本名稱與說明文在遊戲檔裡還沒找到（PC-98 版的劇本選單可能是圖）；"
+                            "年份取 SNDATA.CIM，開始月是 1 月（和遊戲畫面對過）。種類依年份與君主配置判斷", month=1))
+    return rows

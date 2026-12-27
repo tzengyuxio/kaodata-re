@@ -241,3 +241,15 @@ def stats(game_dir):
                 key = struct.unpack_from("<H", rec, 2)[0], san3.decode_pc98_name(rec[0x31:0x37])
                 first.setdefault(key, dict(zip(SAN3_STATS, rec[17:23])))
     return [(i, name, first[code, name]) for i, (code, name) in enumerate(san3_characters(game_dir, True))]
+
+
+# koei-scenarios/1: year from SNDATA?.CIM (+2, plus 1), January (capture main_005); names and descriptions not found.
+def scenario_rows(game_dir):
+    from scenarios_export import unnamed
+    rows = []
+    for k in range(1, 7):
+        with open(os.path.join(game_dir, f"SNDATA{k}.CIM"), "rb") as f:
+            year = struct.unpack_from("<H", f.read(4), 2)[0] + 1
+        rows.append(unnamed(k, year, "史實", "劇本名稱與說明文在遊戲檔裡還沒找到（PC-98 版的劇本選單可能是圖）；"
+                            "年份取 SNDATA.CIM，開始月是 1 月（和遊戲畫面對過）。種類依年份與君主配置判斷", month=1))
+    return rows

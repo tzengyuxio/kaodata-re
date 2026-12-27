@@ -95,6 +95,7 @@ steamcmd +@sSteamCmdForcePlatformType windows \
 | 三國志12 with 威力加強版 繁中版 | 628080 | 628082（manifest 1876821799476983415） | 2026-11-10 | `games/steam/628080-tchinese/depot/`；列傳用（`notes/san-biographies.md`） |
 | 信長之野望・創造 with 威力加強版（繁中） | 292990 | 292991（manifest 4969244404066898063）、PK 344120（manifest 1832745740303720361）、292992（manifest 140456814765181818） | build 1366312，2026-11-11 | Steam 只有繁中版；三個 depot 合併到 `games/steam/292990-tchinese/depot/`（910 檔，重疊的 2 個 dll byte 相同）；PK 是 DLC 344120，不是另一個 app |
 | 三國志14 with パワーアップキット（PK depot 重新下載） | 872410 | 1427650（manifest 6260143535053874155，5.0 GB） | 2026-11-11 | 11-08 刪安裝目錄時只留了劇本 1，人物匯出要全部劇本，重新下載 PK depot：`games/steam/872410-pk/depot/`；`0010_JP`、`0010_TC` 的 27 個 `scedaex*.s14` 硬連結到 `games/san14pk-win/`，本機原有的 `scedaex01.s14` 和下載的 byte 相同 |
+| 三國志14 本體 depot（只看劇本檔清單） | 872410 | 872411（manifest 247060224827963761，filelist 沒生效，下了 103 檔、102 MB） | 2026-11-26 | 分辨本體與 PK 劇本：`0010_*` 只有 `sceda` 01–08、55–57、71（`notes/koei-scenarios.md`「koei-wiki 匯出」）；放在 session scratch，沒留 |
 | 三國志 | 521670 | 521671（manifest 1637663536415192121） | build 1500368，2026-12-21 | `games/steam/521670/`（18 MB）；10 月那次資料夾是空的，這次下載成功 |
 | 三國志II | 521690 | 521691（manifest 285711096196313878） | build 1580557，2026-12-21 | `games/steam/521690/`（32 MB）；10 月那次資料夾是空的，這次下載成功 |
 | 三國志IV with パワーアップキット | 521730 | 521731（manifest 3695718715521570237） | build 1691562，2026-12-21 | 日文 Windows 版，`games/steam/521730/`（619 MB） |

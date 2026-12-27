@@ -202,3 +202,22 @@ def places(game_dir, out_dir):
                              "遊戲用 PC-98 數位 8 色；信濃的兩張和遊戲截圖逐點相同（部隊與布陣標記除外）。"})
         rows.append(row)
     return rows
+
+
+# koei-scenarios/1: titles from the PC-98 MAIN.EXE menu (file 0x2A3F5 「1.群雄割拠  （１５６０年）」, 0x2A410
+# 「2.信長の野望（１５８２年）」), years from SNDATAn.CIM +4. The Chinese DOS MAIN.EXE is TINYPROG-packed and its menu
+# was not read, so there is no Chinese name. Start month (+2 u16 is 1 in both files, meaning not checked) and
+# descriptions not found.
+NOBU3_MENU = [0x2A3F5, 0x2A410]
+
+
+def scenario_rows(game_dir):
+    with open(os.path.join(game_dir, "MAIN.EXE"), "rb") as f:
+        exe = f.read()
+    rows = []
+    for n, o in enumerate(NOBU3_MENU, 1):
+        title = cstr(exe[o:]).split(".", 1)[1].split("（")[0].strip()
+        rows.append({"id": n, "name": title, "year": _scenario(game_dir, n)[0], "kind": "史實",
+                     "notes": f"名稱取 PC-98 MAIN.EXE 0x{o:X} 的劇本選單（日文；中文版 MAIN.EXE 有 TINYPROG 壓縮，選單沒讀），"
+                              "年份取劇本檔 +4。開始月與說明文沒找到。"})
+    return rows

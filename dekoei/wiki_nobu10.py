@@ -257,3 +257,26 @@ def persons(game_dir):
         row["notes"] = "".join(notes)
         rows.append(row)
     return rows
+
+
+# koei-scenarios/1: the SCEDAT??.NBX header holds the title「1534年夏　信長誕生」at 0x2C (year and season) and the
+# description right after its NUL (one paragraph, no line breaks). DATA/NEB_TEXT.NBX starts with the 13 titles in
+# scenario-number order; 07 (1553年夏　正徳寺にて) and 08 (1571年秋　聖域炎上) have no scenario file. No 史実/仮想
+# flag found; all descriptions are historical. 09-13 (numbered after that gap, all before 1534 but 13) are taken as
+# the PK's additions.
+def scenario_rows(game_dir):
+    rows = []
+    for n in SCENARIOS:
+        with open(os.path.join(game_dir, f"SCEDAT{n}.NBX"), "rb") as f:
+            d = f.read(0x800)
+        end = d.index(b"\0", 0x2C)
+        year, season, title = re.fullmatch(r"(\d+)年(.)　(.+)", d[0x2C:end].decode("cp932")).groups()
+        pk = int(n) > 8
+        rows.append({"id": int(n), "name": title, "year": int(year), "season": season, "kind": "史實",
+                     "group": "PK" if pk else None, "description": cstr(d[end + 1:]),
+                     "uncertain": ["kind"] + (["group"] if pk else []),
+                     "notes": "名稱、年與季節取劇本檔 0x2C 的標題（同 DATA/NEB_TEXT.NBX 開頭的劇本名表），說明接在標題後面；"
+                              "遊戲只有日文版。種類依說明判斷，全是史實。NEB_TEXT 另有 07「1553年夏　正徳寺にて」、"
+                              "08「1571年秋　聖域炎上」兩個標題，沒有劇本檔，沒有收"
+                              + ("；09–13 是威力加強版追加的劇本（依檔號排在 07、08 之後推定）" if pk else "")})
+    return rows

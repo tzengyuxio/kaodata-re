@@ -196,3 +196,31 @@ def places(game_dir, out_dir):
                      "notes": f"國號 {k}，地點號是國號＋{PROVINCE_BASE}。國名在 EXE 的國名表；國本身沒有記錄（金、兵在城上），"
                               "有些是兩國合成一格（筑前対馬、阿波淡路…），有些一國拆成兩格（北／南近江…）。沒有相鄰表。"})
     return rows
+
+
+# koei-scenarios/1. Titles are the scenario dialog's radio buttons in the EXE resources (UTF-16:
+# 「１５３４年　群雄割拠編」… ; 1534 and 1583 are controls 0x3EE, 0x3EF after the base game's 0x3E8-0x3EA), years the
+# u32 table YEARS. The month: header +8 u16 is 3 in all five files, taken as the month since the PC-98 PK's SN headers
+# (wiki_nobu5_pc98) hold month 3 for the same scenarios. The PC-98 PK's opening texts (SOPEN.EXE) were not found in
+# the Win files, so there is no description. SV10 (1534) and SV14 (1583) are the PK scenarios (the PC-98 base game
+# has only the other three).
+def scenario_rows(game_dir):
+    scenarios, exe = _load(game_dir)
+    years = struct.unpack_from("<5I", exe, YEARS)
+    fw = {ord(str(i)): chr(0xFF10 + i) for i in range(10)}
+    rows = []
+    for n, (sv, year) in enumerate(zip(scenarios, years)):
+        key = (str(year).translate(fw) + "年　").encode("utf-16-le")
+        o = exe.index(key)
+        e = o
+        while exe[e:e + 2] != b"\0\0":
+            e += 2
+        title = exe[o:e].decode("utf-16-le").split("　")[-1]
+        pk = n in (0, 4)
+        rows.append({"id": n + 1, "name": title, "year": year, "month": u16(sv, 8), "kind": "史實",
+                     "group": "PK" if pk else None, "uncertain": ["month"],
+                     "notes": f"名稱取 Nobunaga5WPK.exe 劇本選擇對話框的選項（資源，UTF-16，0x{o:X}），年份取 EXE 的年份表；"
+                              f"月取劇本檔 {G.NOBU5_WIN_SCENARIOS[n]} 檔頭 +8（五個檔都是 3，和 PC-98 PK 劇本檔頭的月相同，推定是月）。"
+                              "PC-98 PK 的開場文（SOPEN.EXE）在 Win 版檔案裡沒找到，沒有說明"
+                              + ("；威力加強版追加的劇本（PC-98 本體只有另外三個）" if pk else "")})
+    return rows

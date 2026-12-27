@@ -85,13 +85,29 @@ def places(game_dir, out_dir):
 # person record offsets from the surname: notes/nobu9.md「人物欄位（koei-wiki 用）」. 0-1449 are the 武将, 30000-30014
 # the PK 史実武将 (the kaodata characters); 20000- are the 姫
 OFFICERS, HISTORICAL, PRINCESS = 1450, range(30000, 30100), 20000
-# the scenario year is not in the header: in each scenario the latest 元服年 of the people with a 勢力 equals the
-# earliest 歿年 among them (01-05 agree with notes/nobu9.md「能力」, the PK ones with their header text)
+# the year of the person data: in each scenario the latest 元服年 of the people with a 勢力 equals the earliest 歿年
+# among them. It is the year of the title (TITLE) except in 08, whose title says 1546年1月 while the people are in
+# their 1545 state (佐竹義篤, died 1545, is a 大名; 織田信長, 元服 1546, not yet out): statuses use YEARS, the
+# exported year the title's
 YEARS = {"01": 1534, "02": 1556, "03": 1570, "04": 1582, "05": 1582, "08": 1545, "09": 1560, "10": 1573, "11": 1585,
          "12": 1599, "13": 1599, "14": 1614}
 MAIN = "14"  # the latest names, as kaodata
 ARMS = ["槍", "弓", "騎馬", "鉄砲", "大砲", "荷駄"]  # +0xDC 兵種 (6 なし), EXE 0x9843b0
 BIO_LANG = "ja"
+
+
+# plain header of SCEDA??.NB9: +0x4C u32 1 in the PK scenarios (08-14), +0x50 u32 the scenario number, +0x54 the
+# description (Shift-JIS, a newline every 20 characters, NUL-ended), +0x5F4 the title「1534年  5月 信長誕生」
+# (01-12 are also in the EXE: file 0x986194 the PK menu table, 0x9C3E18 the original 01-05)
+PK_FLAG, DESCRIPTION, TITLE = 0x4C, 0x54, 0x5F4
+
+
+def _header(game_dir, s):
+    """(pk flag, year, month, title, description) of SCEDA<s>.NB9"""
+    with open(os.path.join(game_dir, f"SCEDA{s}.NB9"), "rb") as f:
+        d = f.read(TITLE + 0x40)
+    year, month, title = re.fullmatch(r"(\d+)年 *(\d+)月 (.+)", cstr(d[TITLE:])).groups()
+    return u32(d, PK_FLAG), int(year), int(month), title, cstr(d[DESCRIPTION:]).replace("\n", "")
 
 
 def _scenario_data(game_dir):
@@ -150,6 +166,7 @@ def persons(game_dir):
     provinces = {i: cstr(main[o:o + 10]) for i, o in _typed(main, PROVINCE).items()}
     titles = [bio_entry(raw)[0] for raw in _bio_pairs(game_dir)]
     order = sorted(SCENARIOS, key=lambda s: (YEARS[s], s))
+    shown = {s: _header(game_dir, s)[1] for s in SCENARIOS}
 
     def field(s, i, o):
         return u32(datas[s], records[s][i] + o)
@@ -182,7 +199,7 @@ def persons(game_dir):
                "born": u32(d, o + 0x5E), "died": u32(d, o + 0x66)}
         notes = [f"姓名、讀音取劇本 {MAIN}（{YEARS[MAIN]} 年）。"]
         uncertain = ["hidden.元服年", "relations.clan", "game.出身国", "game.兵種", "scenarios.lord", "scenarios.status",
-                     "scenarios.loyalty", "scenarios.year"]
+                     "scenarios.loyalty"]
         # 政治 / 統率 / 知略 / 野望 grow in the scenarios where the person is active; the other records hold the base
         # value (the same in every scenario)
         stats = next(struct.unpack_from("<I4xI4xI4xI", datas[s], records[s][i] + 0xB0) for s in order
@@ -219,7 +236,7 @@ def persons(game_dir):
             genpuku, died = field(s, i, 0x62), field(s, i, 0x66)
             if died < year:
                 continue
-            sc = {"scenario": int(s), "year": year}
+            sc = {"scenario": int(s), "year": shown[s]}
             if genpuku > year:
                 sc["status"], sc["debut"] = "未登場", genpuku
             elif force != NONE:
@@ -247,7 +264,8 @@ def persons(game_dir):
         else:
             notes.append("scenarios 列 12 個劇本中還沒死的人：元服年在劇本年之後是未登場（debut 是元服年，location 是登場的城），"
                          "有勢力的是大名或家臣，沒有勢力而有居城的是浪人；遊戲裡的身分名稱沒找到，status 是推的。"
-                         "lord 是同勢力裡主君（+0xAC）為空的那個人（每個勢力剛好一人）。劇本年由人物的元服年與歿年推出。"
+                         "lord 是同勢力裡主君（+0xAC）為空的那個人（每個勢力剛好一人）。year 是劇本檔標題的年；登場與否用人物資料推出的年判斷"
+                         "（有勢力的人元服年的最大值＝歿年的最小值），只有劇本 08 不同：標題是 1546 年 1 月，人物是 1545 年的狀態。"
                          "兵種取最後一個登場的劇本。")
             if titles[i] not in (row["name"], cstr(d[o:o + 10]) + tsusho + cstr(d[o + 24:(o + 24) + 10])):
                 notes.append(f"列伝標題寫「{titles[i]}」。")
@@ -256,4 +274,25 @@ def persons(game_dir):
         row["uncertain"] = uncertain
         row["notes"] = "".join(notes)
         rows.append(row)
+    return rows
+
+
+# koei-scenarios/1: title, year, month and description from the plain header (_header); the header's +0x4C flag marks
+# 08-14 as the PK's (the original EXE's menu table lists only 01-05). No 史実/仮想 flag found: 13 (決戦, the 1599 of
+# 12 split into the two camps of 徳川家康 and 豊臣秀頼) is judged hypothetical, the rest historical.
+def scenario_rows(game_dir):
+    rows = []
+    for s in SCENARIOS:
+        pk, year, month, title, text = _header(game_dir, s)
+        notes = ("名稱、年月取劇本檔頭 0x5F4 的標題（同 EXE 的劇本選單字串），說明取檔頭 0x54（去掉每 20 字的換行）；"
+                 "檔頭 0x4C 的旗標標出威力加強版追加的劇本（08–14）。遊戲只有日文版。")
+        if s == "13":
+            notes += "種類依君主配置判斷：和 12 同樣是 1599 年 3 月、說明相同，但全國只有德川家康、豐臣秀賴兩個大名"
+        elif s == "14":
+            notes += "全國只有德川家康、豐臣秀賴兩個大名，照史實的東西對立填史實"
+        elif s == "08":
+            notes += "人物資料是 1545 年的狀態（有 1545 年歿的大名、1546 年元服的信長還沒登場），year 照標題"
+        rows.append({"id": int(s), "name": title, "year": year, "month": month,
+                     "kind": "假想" if s == "13" else "史實", "group": "PK" if pk else None,
+                     "description": text, "uncertain": ["kind"], "notes": notes})
     return rows

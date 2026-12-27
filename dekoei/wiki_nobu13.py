@@ -249,3 +249,33 @@ def persons(game_dir):
         row["notes"] = "".join(notes)
         rows.append(row)
     return rows
+
+
+# koei-scenarios/1. The plain header of each sceda??.n13 is laid out as 革新's (wiki_nobu12.scenario_rows): description
+# at 0x1C, title at 0x1C5 (Shift-JIS), year u16 at 0x22E, month byte at 0x233 (🟡, not checked against the game),
+# scenario number at 0x234. Only the Japanese release exists. The byte at 0x230 is 3 in 1-5, 7, 9, 10, 5 in 6, 8, 11
+# (群雄集結, 次代を継ぐ者, 慶長大転封, whose descriptions are hypothetical) and 11 in 21-31 (regional scenarios). The u16
+# at 0x228 is 0x11 in 1-8, 0x12 in 9-11 and 21-25, 0x13 in 26-31, read as batches: 1-8 the original game, the rest PK
+# (🟡). Kinds of 21-31 are judged from the descriptions: 21 (尼子経久 beside 長宗我部元親 in 1560), 22 (真田 as a power
+# in 1570) and 24 (信長, 秀吉, 家康 as enemies) are hypothetical.
+TITLE, DESCRIPTION, MONTH, KIND_BYTE, BATCH = 0x1C5, 0x1C, 0x233, 0x230, 0x228
+HYPOTHETICAL_REGIONAL = {21, 22, 24}
+
+
+def scenario_rows(game_dir):
+    rows = []
+    for s in SCENARIOS:
+        with open(os.path.join(game_dir, f"sceda{s}.n13"), "rb") as f:
+            head = f.read(0x238)
+        n, flag, batch = int(s), head[KIND_BYTE], u16(head, BATCH)
+        pk = batch > 0x11
+        if flag == 11:
+            kind, why = ("假想" if n in HYPOTHETICAL_REGIONAL else "史實"), "地方劇本（檔頭 0x230 是 11），種類依說明判斷"
+        else:
+            kind, why = ("假想" if flag == 5 else "史實"), f"種類依檔頭 0x230（{flag}；5 的三個劇本說明都是假想局面）"
+        rows.append({"id": n, "name": cstr(head[TITLE:YEAR]), "year": u16(head, YEAR), "month": head[MONTH],
+                     "kind": kind, "group": "PK" if pk else None, "description": cstr(head[DESCRIPTION:TITLE]),
+                     "uncertain": ["month", "kind", "group"] if pk else ["month", "kind"],
+                     "notes": f"名稱、說明、年取 sceda{s}.n13 的檔頭（日文版，沒有中文版）；月是檔頭 0x233 的 byte，沒和遊戲畫面對過。{why}"
+                              + ("；威力加強版追加的劇本，依檔頭 0x228 的批次號（本篇 1–8 是 0x11）推定" if pk else "")})
+    return rows

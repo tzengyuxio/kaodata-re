@@ -397,3 +397,26 @@ def bio_names(game_dir) -> dict[int, str]:
 
 
 BIO_LANG = "zh-Hant"  # biography.py: the 列傳 are read from the Chinese release
+
+
+# koei-scenarios/1. Scenario header (table 0 of the scenario entry): column 2 is 1 only in 英雄集結 and 華容道の変, the two
+# hypothetical scenarios (read as the 仮想 flag); column 7 looks like the month - 1 (三顧の礼 8, 益州平定 5; not checked on
+# screen). String 104 + scenario number - 1 is the description.
+DESCRIPTIONS = 104
+
+
+def scenario_rows(game_dir):
+    ja, tc = _strings(game_dir, NAMES_JA, "cp932"), _strings(game_dir, NAMES_TC, "cp950", sango.SAN13_GAIJI_TC)
+    rows = []
+    for n, e in enumerate(SCENARIOS, 1):
+        h = _table(game_dir, e, 0)[0]
+        title, title_tc = ja[TITLES + n - 1], tc[TITLES + n - 1]
+        rows.append({"id": n, "name": title_tc, "nameJa": title if title != title_tc else None, "year": h[6],
+                     "month": h[7] + 1, "kind": "假想" if h[2] else "史實",
+                     "description": tc[DESCRIPTIONS + n - 1], "descriptionJa": ja[DESCRIPTIONS + n - 1],
+                     "group": "PK" if n > 7 else None,
+                     "uncertain": ["month"] + (["group"] if n > 7 else []),
+                     "notes": ("8–11 推定是威力加強版追加的劇本（排在本篇最後的英雄集結之後）。" if n > 7 else "") +
+                              "名稱與說明取字串表（繁中、日文）。史實／假想依劇本表頭欄 2（只有英雄集結、華容道之變是 1，"
+                              "兩者的說明都是虛構情節）；遊戲畫面上的分類字樣沒查。月份是表頭欄 7 加 1，沒有和畫面對過"})
+    return rows

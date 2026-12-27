@@ -13,6 +13,7 @@ ever 身分 10, never an officer; 徐庶 is 236), id = record number.
 import collections
 import csv
 import os
+import re
 import struct
 
 import click
@@ -327,3 +328,48 @@ def stats(game_dir):
     persons = sango.load_san8_persons(os.path.join(game_dir, "D_Sce.s8"))
     return [(p["id"], p["name"], dict(zip(sango.SAN8_STATS, rows[p["id"]][2:])))
             for p in persons if p["name"] not in SAN8PK_WIN_ROLES | SAN8PK_WIN_ALIASES]
+
+
+# koei-scenarios/1. The game picks a scenario by year (no titles). m_msg.s8 entry 71 + k (Japanese; the 繁中版 depot's
+# m_msg.s8 has the same numbering) is the 情勢 event of year 184 + k: a question line "１８４年の情勢を見ますか？", then
+# a script of text lines ("\0@R" each) and codes ("$" + u16 + arguments). The description is the narration before the
+# first speaker code ("$" 22 05): a new paragraph at each page ("$!") or scene ("$" 1F 00) and at a blank line.
+MSG_STATES = 71
+TRAILING_TEXT = re.compile(rb"(?:[\x81-\xfe][\x40-\x7e\x80-\xfe])+$")
+
+
+def _state_text(e: bytes, enc: str) -> tuple[str, str]:
+    """(question, narration) of a 情勢 entry"""
+    question = e[3:e.index(b"\0", 3)].decode(enc)
+    paragraphs, cur = [], ""
+    for line in e[e.index(b"$\x1f\x05") + 11:].split(b"\0@R"):
+        line = line.rstrip(b"\0")
+        if line.startswith((b"$!", b"$\x1f\x00")):
+            if b'$"\x05' in line:
+                break
+            paragraphs.append(cur)
+            m = TRAILING_TEXT.search(line[3:])
+            cur, line = "", m.group() if m else b""
+        t = line.decode(enc)
+        if t.strip("\u3000"):
+            cur += t
+        else:
+            paragraphs.append(cur)
+            cur = ""
+    return question, "\n".join(p for p in paragraphs + [cur] if p)
+
+
+def scenario_rows(game_dir):
+    msg = sango.koei_archive(open(os.path.join(game_dir, "m_msg.s8"), "rb").read())
+    zh = sango.koei_archive(open(os.path.join(game_dir, ZH_DIR, "m_msg.s8"), "rb").read())
+    rows = []
+    for k, year in enumerate(range(184, 235)):
+        q, ja = _state_text(san8_extras.msg_items(msg[MSG_STATES + k])[0], "cp932")
+        qz, text = _state_text(san8_extras.msg_items(zh[MSG_STATES + k])[0], "cp950")
+        assert str(year) in q.translate(str.maketrans("０１２３４５６７８９", "0123456789")), (k, q)
+        rows.append({"id": k + 1, "name": None, "year": year, "kind": "史實", "description": text, "descriptionJa": ja,
+                     "uncertain": ["kind"],
+                     "notes": "遊戲依年份（184–234 年，一年一個）選劇本，沒有劇本名稱；說明是 m_msg.s8 的各年「情勢」"
+                              f"（繁中版、日文版第 {MSG_STATES + k} 項，選年時問「{qz}」）。遊戲沒有假想劇本，種類是依此判斷。"
+                              "威力加強版有沒有增加年份沒查（手上只有 PK 版）"})
+    return rows

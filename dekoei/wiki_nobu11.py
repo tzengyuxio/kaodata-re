@@ -279,3 +279,22 @@ def persons(game_dir):
         row["notes"] = "".join(notes)
         rows.append(row)
     return rows
+
+
+# koei-scenarios/1: the plain header of DBSCEDA??.N11 (before the LWC block): +0x1C u8 the scenario number, +0x1D the
+# description (Shift-JIS, NUL-ended), +0x1AE the title (21 bytes, padded with spaces), +0x1C3 u16 the year, +0x1C5 u8
+# (0-4, meaning not found; not the month as far as the descriptions tell), +0x1C6 a 2004-03-20 timestamp, then six
+# featured 大名 names. No month and no 史実/仮想 flag found: all descriptions are historical. 08-10 (numbered after a
+# gap) are taken as the PK's additions.
+def scenario_rows(game_dir):
+    rows = []
+    for n, _ in SCENARIOS:
+        with open(os.path.join(game_dir, f"DBSCEDA{n:02d}.N11"), "rb") as f:
+            d = f.read(0x1C6)
+        pk = n > 4
+        rows.append({"id": n, "name": cstr(d[0x1AE:0x1C3]).rstrip(), "year": u16(d, 0x1C3), "kind": "史實",
+                     "group": "PK" if pk else None, "description": cstr(d[0x1D:]),
+                     "uncertain": ["kind"] + (["group"] if pk else []),
+                     "notes": "名稱、年、說明取 DBSCEDA 檔頭（名稱 0x1AE、年 0x1C3、說明 0x1D）；遊戲只有日文版。開始月沒找到。"
+                              "種類依說明判斷，全是史實" + ("；08–10 是威力加強版追加的劇本（依檔號跳過 05–07 推定）" if pk else "")})
+    return rows

@@ -339,3 +339,33 @@ def stats(game_dir):
     chars = {p["id"]: p["name"] for p in sango.load_san12_persons(sce)
              if p["name"] and p["face"] not in K.SAN12PK_WIN_ROLE_FACES}
     return _pick(sango.load_san12_stats(sce), sango.SAN12_STATS, chars)
+
+
+# koei-scenarios/1. Header: u32 at 0 holds the number (bits 0-7), a flag set (bits 8-11: bit 8 in exactly 英雄集結,
+# 信長転生, 戦国七雄, 覇王袁紹, the four whose description is fiction; bits 9-10 in the PK ones except 20, 21), the year
+# (bits 12-21) and, it seems, the month - 1 (bits 22-25: 三顧の礼 8, 益州平定 5; not checked on screen); the title is
+# followed by the description (cp932 / cp950, NUL-terminated).
+def scenario_rows(game_dir):
+    from san9_extras import ZH_GAIJI as SAN9
+    from san9_extras import zh_text
+    from san12_extras import ZH_GAIJI
+    gaiji = {**SAN9, **ZH_GAIJI}
+    rows = []
+    for n in SCENARIOS:
+        h = _parts(os.path.join(game_dir, "PK", "Scenario", f"Scenario{n}.dat"))[HEADER]
+        hz = _parts(os.path.join(game_dir, ZH_DIR, "PK", "Scenario", f"Scenario{n}.dat"))[HEADER]
+        v = struct.unpack_from("<I", h, 0)[0]
+        year, _, _, _, _, _ = _scenario(game_dir, n)
+        title, title_zh = h[4:25].split(b"\0")[0].decode("cp932"), hz[4:25].split(b"\0")[0].decode("cp950")
+        rows.append({"id": n, "name": title_zh, "nameJa": title if title != title_zh else None, "year": year,
+                     "month": (v >> 22 & 0xF) + 1, "kind": "假想" if v >> 8 & 1 else "史實",
+                     "description": zh_text(hz[25:].split(b"\0")[0], gaiji),
+                     "descriptionJa": h[25:].split(b"\0")[0].decode("cp932"),
+                     "group": "PK" if v >> 10 & 1 else None,
+                     "uncertain": ["month"] + (["group"] if v >> 10 & 1 else []),
+                     "notes": "名稱與說明取劇本檔表頭（繁中版、日文版）。史實／假想依表頭的旗標（位元 8，只有英雄集結、"
+                              "信長轉生、戰國七雄、霸王袁紹是 1，四者的說明都是虛構情節）；遊戲畫面上的分類字樣沒查。"
+                              "月份是表頭位元 22–25 加 1，沒有和畫面對過"
+                              + ("。表頭位元 10 只在 9–15 是 1，推定是威力加強版追加的劇本" if v >> 10 & 1 else "")
+                              + ("。戰國七雄是張角轉生的妖術把戰國七雄召喚到後漢的劇本，開始年存成西元前 246 年" if n == 11 else "")})
+    return rows

@@ -276,3 +276,15 @@ def world_check(game_dir, rows):
                 if ((k, nb) in touch) == (road == 3):
                     bad.append(f"{k}-{nb}: areas {'touch' if (k, nb) in touch else 'apart'}, road kind {road}")
     return checked, bad
+
+
+# koei-scenarios/1: number and year from the scenario files (+0x1A, +0x1C); names, months and descriptions not found
+# (M_Msg.s7 part 42 46-66 are the PK battle scenarios' texts, not these). 101-105 are the PK files D_Sn101-105.
+def scenario_rows(game_dir):
+    from scenarios_export import unnamed
+    rows = []
+    for n, year, _ in _scenarios(game_dir):
+        rows.append(unnamed(n, year, "史實", "劇本名稱、開始月與說明文在遊戲檔裡都還沒找到；年份取劇本檔 +0x1C。"
+                            "種類依年份與君主配置判斷" + ("；101–105 是威力加強版追加的劇本檔（D_Sn101–105）" if n > 100 else ""),
+                            group="PK" if n > 100 else None))
+    return rows

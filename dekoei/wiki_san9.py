@@ -344,3 +344,27 @@ def stats(game_dir):
         chars[p["id"]] = p["name"]
     rows = [r[1:] for r in sango.load_san9_stats(game_dir) if r[0] == sango.SAN9_SCENARIOS[0]]
     return _pick(rows, sango.SAN9_STATS, chars)
+
+
+# koei-scenarios/1. M_MsgPK.s9 entries 2k / 2k + 1 are scenario k + 1's title and description (Japanese; the 繁中版
+# depot has the same numbering). No 史実/仮想 flag found; the PK scenarios' descriptions say what is hypothetical
+# (仮定, 想定, 成功した場合…): all of 11 and 13-20 are, 12 (白馬将軍の威) is the 正史 situation.
+HYPOTHETICAL = {11, *range(13, 21)}
+
+
+def scenario_rows(game_dir):
+    ja = san9_extras.entries(os.path.join(game_dir, "M_MsgPK.s9"))
+    zh = san9_extras.entries(os.path.join(_zh_dir(game_dir), "M_MsgPK.s9"))
+    rows = []
+    for n, name, _, year, month in scenarios(game_dir):
+        k = n - 1
+        title, title_zh = san9_extras.text(ja[2 * k]), san9_extras.zh_text(zh[2 * k].rstrip(b"\x05"))
+        rows.append({"id": n, "name": title_zh, "nameJa": title, "year": year, "month": month,
+                     "kind": "假想" if n in HYPOTHETICAL else "史實",
+                     "group": "PK" if n > 10 else None,
+                     "description": san9_extras.zh_text(zh[2 * k + 1].rstrip(b"\x05")), "descriptionJa": san9_extras.text(ja[2 * k + 1]),
+                     "uncertain": ["kind"] + (["group"] if n > 10 else []),
+                     "notes": f"名稱與說明取 M_MsgPK.s9（繁中版、日文版），檔案 {name}；年月由劇本檔的日數算出"
+                              "（130 年起，一年 360 天）。劇本檔裡沒找到史實／假想的旗標，依說明判斷"
+                              + ("；11–20 是威力加強版追加的劇本（依檔號推定）" if n > 10 else "")})
+    return rows

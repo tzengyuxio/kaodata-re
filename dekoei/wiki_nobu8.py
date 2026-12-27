@@ -184,3 +184,47 @@ def places(game_dir, out_dir):
         row["notes"] = notes
         rows.append(row)
     return rows
+
+
+# koei-scenarios/1. MESSAGE.NB8 (LS11 parts of u16 count, u16 offsets, strings ended by 05 05 05; half-width kana are
+# hiragana, ESC K .. ESC H katakana): part 18 strings 127-136 are the ten titles in SCEDA order (信長元服 … 小田原征伐,
+# matching YEARS), part 1 strings 84-87 the descriptions of 1-4 and part 18 strings 18-23 those of 5-10. Months from
+# the Nobunaga8WPK.exe「1546年3月の勢力より開始」strings. 5-10 are taken as the PK additions: their titles and
+# descriptions sit apart from 1-4's in the message file (no original game at hand to confirm).
+MONTHS = [3, 5, 9, 3, 3, 9, 4, 3, 1, 11]
+
+
+def _messages(game_dir, part):
+    import struct
+    from common import fold_kana
+    data = ls11.ls11_decode_parts(open(os.path.join(game_dir, "MESSAGE.NB8"), "rb").read())[part]
+    count = struct.unpack_from("<H", data)[0]
+    offsets = list(struct.unpack_from(f"<{count}H", data, 2)) + [len(data)]
+    out = []
+    for a, b in zip(offsets, offsets[1:]):
+        raw = data[a:b].split(b"\x05")[0].decode("cp932", "replace")
+        chunks = raw.split("\x1bK")
+        s = fold_kana(chunks[0]) + "".join(fold_kana(k, katakana=True) + fold_kana(h) for k, _, h in
+                                           (c.partition("\x1bH") for c in chunks[1:]))
+        out.append(s.replace("\n", "").strip())
+    return out
+
+
+def scenario_rows(game_dir):
+    import re
+    exe = open(os.path.join(game_dir, "Nobunaga8WPK.exe"), "rb").read()
+    found = [(int(y), int(m)) for y, m in re.findall(rb"(1[56]\d\d)\x94N(\d+)\x8c\x8e\x82\xcc\x90\xa8\x97\xcd", exe)]
+    assert found[::-1] == list(zip(YEARS, MONTHS)), found
+    p1, p18 = _messages(game_dir, 1), _messages(game_dir, 18)
+    titles = p18[127:137]
+    descriptions = p1[84:88] + p18[18:24]
+    rows = []
+    for k in range(10):
+        pk = k >= 4
+        rows.append({"id": k + 1, "name": titles[k], "year": YEARS[k], "month": MONTHS[k], "kind": "史實",
+                     "group": "PK" if pk else None, "descriptionJa": descriptions[k],
+                     "uncertain": ["group"] if pk else [],
+                     "notes": "名稱與說明取 MESSAGE.NB8（日文版；名稱第 18 段 127–136，說明第 1 段 84–87、第 18 段 18–23），"
+                              "年月取 Nobunaga8WPK.exe 的「…年…月の勢力より開始」；沒有中文版。" +
+                              ("5–10 推定是威力加強版追加的劇本（名稱與說明和 1–4 分開放，手上沒有本體可對）" if pk else "")})
+    return rows

@@ -305,3 +305,31 @@ def stats(game_dir):
     exe, sce = os.path.join(game_dir, "San10WPK.exe"), os.path.join(game_dir, "ScePK000.s10")
     chars = {p["id"]: p["name"] for p in sango.load_san10_persons(exe, sce)}
     return _pick(sango.load_san10_stats(exe, sce), sango.SAN10_STATS, chars)
+
+
+# koei-scenarios/1. Titles and descriptions: msg/S10M18PK.s10 entries 2k and 2k + 1 (Japanese; the 繁中版 depot has the
+# same file). Scenario file +0x14 looks like the start month (虎狼君臨し 189 9 = 董卓 entering 洛陽; not checked on
+# screen). No 史実/仮想 flag found; 英雄集いて (英雄集結, 250) is the one hypothetical scenario by its description.
+MONTH = 0x14
+
+
+def scenario_rows(game_dir):
+    from san9_extras import zh_text
+    ja = san10_extras.read_msg(os.path.join(game_dir, "msg", "S10M18PK.s10"))
+    zh = san10_extras.read_msg(os.path.join(game_dir, ZH_DIR, "msg", "S10M18PK.s10"))
+    rows = []
+    for i, name in enumerate(SCENARIOS):
+        with open(os.path.join(game_dir, "Scenario", name + ".s10"), "rb") as f:
+            d = f.read()
+        title, title_zh = san10_extras.text(ja[2 * i]), zh_text(zh[2 * i].rstrip(b"\x05"))
+        rows.append({"id": i + 1, "name": title_zh, "nameJa": title, "year": struct.unpack_from("<H", d, YEAR)[0],
+                     "month": d[MONTH], "kind": "假想" if name == "ScePK023" else "史實",
+                     "description": zh_text(zh[2 * i + 1].rstrip(b"\x05")),
+                     "descriptionJa": san10_extras.text(ja[2 * i + 1]),
+                     "group": "PK" if name >= "ScePK020" else None,
+                     "uncertain": ["month", "kind"] + (["group"] if name >= "ScePK020" else []),
+                     "notes": f"名稱與說明取 msg/S10M18PK.s10（繁中版、日文版），檔案 Scenario/{name}.s10。"
+                              "劇本檔裡沒找到史實／假想的旗標，依說明判斷（只有英雄集結是假想）；月份是劇本檔 +0x14，沒有和畫面對過"
+                              + ("；檔號 ScePK020–023 和本篇的 000–006 分開編號，推定是威力加強版追加的劇本"
+                                 if name >= "ScePK020" else "")})
+    return rows

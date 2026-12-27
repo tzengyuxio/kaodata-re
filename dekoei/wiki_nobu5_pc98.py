@@ -290,3 +290,42 @@ def places(game_dir, out_dir):
                      "notes": f"國號 {k}，地點號是國號＋{PROVINCE_BASE}。國名在 MAIN.EXE 的國名字串；國本身沒有記錄（金、兵在城上），"
                               "有些是兩國合成一格（筑前対馬、阿波淡路…），有些一國拆成兩格（北／南近江…）。沒有相鄰表。"})
     return rows
+
+
+# koei-scenarios/1. The PK's opening program SOPEN.EXE holds the scenario menu (file 0xD66A + 0x27 k: 「１５３４（天文
+# ３）年　　群雄割拠編」…) and, before it, the opening text of each scenario (shown after the choice): a heading line
+# (「戦雲　洛中に影を落とし、乱世　幕を開ける・・・」) and 26-character display lines, NUL-separated, each block after
+# its table of line pointers. Taken as descriptionJa: the heading, a line break, then the lines joined (a line
+# starting with an ideographic space starts a paragraph). Year and month: SN header bytes 1 (+ 1453) and 2.
+# PK scenarios: SN0 (1534) and SN4 (1583); the base game's disks have SN1-SN3 only (games/nobu5-pc98).
+SOPEN_MENU, SOPEN_MENU_STEP = 0xD66A, 0x27
+SOPEN_TEXTS = [0xBBAE, 0xC098, 0xC618, 0xCA98, 0xCEFA]
+
+
+def _opening(sopen, o):
+    lines = []
+    for raw in sopen[o:].split(b"\0"):
+        if not raw:
+            continue
+        if any(b < 0x20 for b in raw):
+            break
+        lines.append(raw.decode("cp932"))
+    return lines[0] + "\n" + "".join(("\n" + s[1:]) if s.startswith("　") else s for s in lines[1:]).lstrip("\n")
+
+
+def scenario_rows(game_dir):
+    from common import cstr, read_file
+    sns = _load(game_dir)[0]
+    sopen = read_file(game_dir, "SOPEN.EXE")
+    rows = []
+    for n, sn in enumerate(sns):
+        menu = cstr(sopen[SOPEN_MENU + SOPEN_MENU_STEP * n:]).strip()
+        year, month = BASE_YEAR + sn[1], sn[2]
+        assert str(year) == menu[:4].translate({0xFF10 + i: str(i) for i in range(10)})
+        pk = n in (0, 4)
+        rows.append({"id": n + 1, "name": menu.split("　")[-1], "year": year, "month": month, "kind": "史實",
+                     "group": "PK" if pk else None, "descriptionJa": _opening(sopen, SOPEN_TEXTS[n]),
+                     "notes": f"名稱取 SOPEN.EXE 0x{SOPEN_MENU + SOPEN_MENU_STEP * n:X} 的劇本選單「{menu}」，"
+                              f"說明是 SOPEN.EXE 0x{SOPEN_TEXTS[n]:X} 起的開場文（標題句＋本文）；年月取 SN{n}.NB5 檔頭"
+                              + ("；威力加強版追加的劇本（本體只有 SN1–SN3）" if pk else "")})
+    return rows

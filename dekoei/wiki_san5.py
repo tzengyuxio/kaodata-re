@@ -299,3 +299,21 @@ def bio_names(game_dir):
 
 
 BIO_LANG = "zh-Hant"  # biography.py: the 列傳 are read from the Chinese release
+
+
+# koei-scenarios/1: names, years and months from the scenario menu (_titles; half-width kana are shown as hiragana);
+# descriptions not found. The Chinese DOS release (san5pk-dos) keeps its menu in KOEI's own Chinese code, not read here.
+# Kinds judged from the rulers: 8 (放浪ノ賢聖, the rulers are the hermits) and 9 (黄巾ト南漢, 張角 against 何進 in 187)
+# are hypothetical; 8-11 are the PK additions (after the 7 of the original game).
+def scenario_rows(game_dir):
+    from common import fold_kana
+    rows = []
+    for k, (year, month, name) in enumerate(_titles(game_dir), 1):
+        kind = "假想" if k in (8, 9) else "史實"
+        why = {8: "君主全是司馬徽、左慈等仙人隱士", 9: "187 年張角與何進各為君主"}.get(k, "依年份與君主配置")
+        rows.append({"id": k, "name": fold_kana(name), "year": year, "month": month, "kind": kind,
+                     "group": "PK" if k > 7 else None,
+                     "uncertain": ["kind"] + (["group"] if k > 7 else []),
+                     "notes": f"名稱與年月取 MESSAGE.S5 第 13 段的劇本選單（日文版；中文版用光榮內碼，還沒讀）；說明文沒找到。"
+                              f"種類依君主配置判斷（{why}）" + ("；8–11 是威力加強版追加的劇本（依選單順序推定）" if k > 7 else "")})
+    return rows

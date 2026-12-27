@@ -33,6 +33,9 @@ from biography import split_marked
 # +0x1CA mode (1 normal, 2 tutorial, 4 決戦制覇), +0x1CE file number, +0x1D3 1 historical / 0 hypothetical
 TITLE, YEAR, MODE, HISTORICAL = 0x1A6, 0x1C8, 0x1CA, 0x1D3
 KINDS = {4: "決戦制覇", 2: "チュートリアル"}
+# scenarios the base game's depot 872411 (manifest 247060224827963761) has as sceda??.s14; the rest come only with the
+# PK depot 1427650 (DLC scenarios are the encrypted DLC/0010_*, numbers 9-19 and 29, not exported)
+BASE_SCENARIOS = {1, 2, 3, 4, 5, 6, 7, 8, 55, 56, 57, 71}
 # decoded scenario: the 軍団 table, entries of 4 bytes from 0x54EE up to a zero leader: u8 force, u8 order in the
 # force (1 = the ruler's own), u16 leader (game number); the person's +6 is the row + 1
 GUNDAN = 0x54EE
@@ -451,3 +454,34 @@ def bio_names(game_dir) -> dict[int, str]:
 
 
 BIO_LANG = "zh-Hant"  # biography.py: the 列傳 are read from the Chinese release
+
+
+# koei-scenarios/1. Header +0x1CD is the start month (黄巾の乱 2, 反董卓連合 1, 群雄割拠 6, 官渡の戦い 1, 三顧の礼 9; values
+# 1-12 in all 27, not checked on screen); +0x14 the description (UTF-16, up to the title at +0x1A6).
+MONTH, DESCRIPTION = 0x1CD, 0x14
+
+
+def scenario_rows(game_dir):
+    rows = []
+    for n, name in _files(game_dir):
+        raw, _ = _decode(os.path.join(game_dir, "0010_JP", name))
+        tc, _ = _decode(os.path.join(game_dir, "0010_TC", name))
+        title, title_tc = _text(raw[TITLE:TITLE + 34]), _text(tc[TITLE:TITLE + 34])
+        desc, desc_tc = _text(raw[DESCRIPTION:TITLE]), _text(tc[DESCRIPTION:TITLE])
+        historical = "史実" if raw[HISTORICAL] else "仮想"
+        mode = raw[MODE]
+        if mode == 2:
+            kind, group, note = "教學", None, "遊戲的チュートリアル劇本"
+        elif mode == 4:
+            kind, group, note = "其他", KINDS[4], (f"決戦制覇模式的戰役（檔頭標{historical}）；劇本檔只在威力加強版，"
+                                                   "本體的決戦制覇沒有這幾個劇本檔")
+        else:
+            kind, group, note = ("史實" if raw[HISTORICAL] else "假想"), None, f"遊戲分類：{historical}"
+            if n not in BASE_SCENARIOS:
+                group, note = "PK", note + "；威力加強版追加（本體 depot 沒有這個劇本檔）"
+        rows.append({"id": n, "name": title_tc, "nameJa": title if title != title_tc else None,
+                     "year": struct.unpack_from("<H", raw, YEAR)[0], "month": raw[MONTH], "kind": kind, "group": group,
+                     "description": desc_tc, "descriptionJa": desc,
+                     "uncertain": ["month"],
+                     "notes": f"{note}。名稱與說明取劇本檔頭（繁中 0010_TC、日文 0010_JP）；月份是檔頭 +0x1CD，沒有和畫面對過"})
+    return rows

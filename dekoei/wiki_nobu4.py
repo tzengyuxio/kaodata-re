@@ -277,3 +277,28 @@ def places(game_dir, out_dir):
                              + "類比色盤沒找到，圖是用 PC-98 數位 8 色畫的，顏色不是遊戲畫面的顏色；野戰用天候第 1 組圖塊。"})
         rows.append(row)
     return rows
+
+
+# koei-scenarios/1: titles from the scenario menu, Chinese from the DOS 中文版 MAIN.EXE (not packed; file 0x49EB6,
+# 0x49ECA, 0x49EDE, KOEI-TW code: 戰國之亂 / 信長包圍戰 / 本能寺之變), Japanese from the PC-98 MAIN.EXE (0x43D02,
+# 0x43D16, 0x43D2A); each ends with the year in brackets, which agrees with the file. Year and month are SNDATAn.CIM
+# bytes 1 (+ 1476) and 2: 1555.3, 1571.3, 1582.6. Descriptions not found.
+NOBU4_MENU = [(0x49EB6, 0x43D02), (0x49ECA, 0x43D16), (0x49EDE, 0x43D2A)]
+
+
+def scenario_rows(game_dir):
+    from biography import koei_tw_text
+    from common import cstr
+    zh_exe = read_file(os.path.join(game_dir, "..", "nobu4-dos"), "MAIN.EXE")
+    ja_exe = read_file(game_dir, "MAIN.EXE")
+    rows = []
+    for n, (zo, jo) in enumerate(NOBU4_MENU, 1):
+        d = read_file(game_dir, f"SNDATA{n}.CIM")
+        year, month = 1476 + d[1], d[2]
+        zh = koei_tw_text(zh_exe[zo:zh_exe.index(b"\0", zo)]).split("(")[0].strip()
+        ja = cstr(ja_exe[jo:]).split("(")[0].strip()
+        assert f"({year}" in cstr(ja_exe[jo:]), (n, year)
+        rows.append({"id": n, "name": zh, "nameJa": ja, "year": year, "month": month, "kind": "史實",
+                     "notes": f"名稱取劇本選單：中文版 MAIN.EXE 0x{zo:X}、PC-98 MAIN.EXE 0x{jo:X}（選單上的年份和劇本檔相同）；"
+                              "年月取劇本檔 byte 1（＋1476）與 byte 2。說明文沒找到。"})
+    return rows

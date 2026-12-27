@@ -368,3 +368,28 @@ def places(game_dir, out_dir):
                      "notes": f"國的 id 是 {PROVINCE_ID}＋國表號。國內的城：" + "、".join(names[0][k] for k in own) +
                               "。相鄰是由城的道路相鄰推出（有一條路跨國就算），地方照國的順序推。"})
     return rows
+
+
+# koei-scenarios/1: names from the MAINPK.EXE scenario menu (0x41240, six「名稱  （１５３４年）」strings in year
+# order), matched to the SNDATA.N6P parts by the year (+0xB7); the PK menu has 1546 and 1599 between the original
+# four, the original game's MAIN.EXE menu (nobu6-pc98, 0x50CD6) only 1534, 1560, 1571, 1582, so parts 5 and 6 are the
+# PK additions. No month (the menu shows only the year) and no description found.
+MENU = 0x41240
+
+
+def scenario_rows(game_dir):
+    import re
+    import unicodedata
+    with open(os.path.join(game_dir, "MAINPK.EXE"), "rb") as f:
+        menu = f.read()[MENU:MENU + 0x100].decode("cp932", "replace")
+    titles = {int(unicodedata.normalize("NFKC", y)): n
+              for n, y in re.findall(r"\s*(\S+?)\s*（([０-９]{4})年）", menu)}
+    rows = []
+    for k, d in enumerate(_parts(game_dir, "SNDATA.N6P"), 1):
+        year = 1454 + d[0xB7]
+        pk = k > 4
+        rows.append({"id": k, "name": titles[year], "year": year, "kind": "史實", "group": "PK" if pk else None,
+                     "notes": "名稱取 MAINPK.EXE 0x41240 的劇本選單（日文版，選單照年份排，以年份對到劇本檔）；"
+                              "選單只有年，沒有月；說明文沒找到。" +
+                              ("本體 MAIN.EXE 的選單只有 1534、1560、1571、1582 四個，這個是威力加強版追加的" if pk else "")})
+    return rows

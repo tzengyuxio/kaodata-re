@@ -373,3 +373,32 @@ def bio_names(game_dir):
 
 
 BIO_LANG = "ja"
+
+
+# koei-scenarios/1. Header of SCENARIO_PK_{JP,TC}/sceda??.n15: title at TITLE, year u16 at YEAR, a kind byte at +2 (0
+# historical; 1 in 13 龍虎血盟, 2 in 08 群雄集結 and 14 戦国百家争乱, all three called 仮想シナリオ in MSG_PK_JP
+# zenpan_shoki or their descriptions; 3 in the tutorial 01), month byte at +5 (🟡, not checked against the game) and the
+# scenario number at +6. The description area at 0x1C holds the same few placeholder texts in every file (桶狭間 in 02,
+# 03, 04, 07…), so it is not exported; the real descriptions were not found. The base game's SCENARIO_JP/ has 02-08,
+# so 10-14 are the PK additions; 01 (tutorial) is only in SCENARIO_PK_* but the base game has tutorial messages too.
+NO_PERSONS = {1}
+
+
+def scenario_rows(game_dir):
+    base = set(os.listdir(os.path.join(game_dir, "SCENARIO_JP")))
+    rows = []
+    for s in ["01"] + SCENARIOS:
+        raw = {lang: _decode(os.path.join(game_dir, f"SCENARIO_PK_{lang}", f"sceda{s}.n15"))[0] for lang in ENC}
+        n, flag = int(s), raw["JP"][YEAR + 2]
+        pk = n != 1 and f"sceda{s}.n15" not in base
+        kind = "教學" if flag == 3 else "假想" if flag else "史實"
+        rows.append({"id": n, "name": None if n == 1 else text(raw["TC"][TITLE:TITLE + 60], "TC"),
+                     "nameJa": text(raw["JP"][TITLE:TITLE + 60], "JP"), "year": u16(raw["JP"], YEAR),
+                     "month": raw["JP"][YEAR + 5], "kind": kind, "group": "PK" if pk else None,
+                     "uncertain": ["month"] + (["name"] if n == 1 else []),
+                     "notes": f"名稱取 SCENARIO_PK_TC／_JP/sceda{s}.n15 檔頭 +0x1BD，年 +0x199E；月是 +0x19A3 的 byte，"
+                              f"沒和遊戲畫面對過；種類照 +0x19A0（{flag}）。說明文沒找到（檔頭 0x1C 的文字是各檔共用的範本）"
+                              + ("；本篇的 SCENARIO_JP/ 只有 02–08，這個劇本是威力加強版追加的" if pk else "")
+                              + ("；教學劇本，人物匯出沒有收；繁中版檔頭的名稱是「關原之戰」（像是沒改的範本），name 不填"
+                                 if n == 1 else "")})
+    return rows

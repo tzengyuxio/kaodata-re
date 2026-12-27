@@ -241,3 +241,34 @@ def items(game_dir):
                      "notes": "名稱取 MSG_PK/<語言>/msgdata 第 14119 列起，說明取 msgire（日文、繁中逐列對上）；"
                               "種類、等級、效果與各劇本的持有者在資料裡沒找到。"})
     return rows
+
+
+# koei-scenarios/1. Names are msgdata rows SCENARIO_NAMES + number (0 is the tutorial, which has no scenario file),
+# descriptions rows SCENARIO_NAMES + 30 + number (15144 is 信長元服's), Japanese and 繁中 (MSG_PK/JP, TC; the 繁中 text
+# writes 坂 as │, the glyph on Big5 0xA278, as 大志's 外字). The decoded scenario holds year u16, month, day 1 at
+# (size - 0x734A), the same 4 bytes again at +5: 28 三方ヶ原の戦い is 1572-12 (cross: the battle), the others are not
+# checked against the game. The base game's SCENARIO/sceda01-06 are scenarios 1-6, so 25-29 (scedaPK10-14) are the PK
+# additions. Kinds from the descriptions: 6 群雄繚乱 (あり得ない空想) and 29 天下無事ならず (秀吉 dies before 小田原) are
+# hypothetical.
+SCENARIO_TEXTS, HYPOTHETICAL = SCENARIO_NAMES + 30, {6, 29}
+
+
+def scenario_rows(game_dir):
+    ja, tc = X.strings(game_dir, "JP", "msgdata"), X.strings(game_dir, "TC", "msgdata")
+
+    def zh(s):
+        return s.replace("│", "坂").replace("\n", "")
+
+    rows = []
+    for order, f in enumerate(SCENARIOS, 1):
+        n, year, data = scenario(game_dir, f)
+        month = data[len(data) - 0x734A + 2]
+        rows.append({"id": n, "order": order, "name": zh(tc[SCENARIO_NAMES + n]), "nameJa": ja[SCENARIO_NAMES + n], "year": year,
+                     "month": month, "kind": "假想" if n in HYPOTHETICAL else "史實", "group": "PK" if n > 6 else None,
+                     "description": zh(tc[SCENARIO_TEXTS + n]), "descriptionJa": ja[SCENARIO_TEXTS + n].replace("\n", ""),
+                     "uncertain": ["month", "kind"],
+                     "notes": f"名稱取 MSG_PK msgdata 第 {SCENARIO_NAMES + n} 列、說明取第 {SCENARIO_TEXTS + n} 列（繁中、日文；"
+                              "繁中的「│」是坂的外字）；年月取 SCENARIO_PK/scedaPK" + f + ".n16 解開後（大小 − 0x734A），"
+                              "月沒和遊戲畫面對過。種類依說明判斷"
+                              + ("；本篇的 SCENARIO/ 只有劇本 1–6，這個劇本是威力加強版追加的" if n > 6 else "")})
+    return rows
