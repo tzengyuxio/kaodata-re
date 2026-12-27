@@ -273,3 +273,7 @@ PC-9801 版 1986-04-30（ja.wikipedia〈三國志 (ゲーム)〉，和 FM-16β �
 - 人物：`SAVEDATA` 前 300 bytes 是槽標頭，槽 0 的人物表在 0x1E42，第一筆是多出來的曹操，之後 255 筆 × 44 bytes（`san1.load_san1_x68_persons`）：+0 讀音 8 bytes、+8 姓名（3 個大端 32 位元 JIS 碼，外字同 PC-98）、+28 u32 頭像碼。
   - 名字和 PC-98 逐筆相同（含錯字），`id`、`nameHistorical` 照 `san1-pc98`。
   - 純頭像 64 人、組合臉 190 人（同 PC-98）。
+
+## Steam 版（521670，PC-98 模擬殼）
+
+`San1.exe` 的 `BIN/FD` 是兩片 PC-98 磁片（D88），解法與版本比對見 `notes/steam-pc98-shell.md`：Ver.2.4，最接近 neo-kobe 的 v2.4 Set 1，磁碟 A 的防拷加密已拿掉（那 80 個磁區是明文），`PICDATA.DAT` 和 `san1-pc98` 相同。

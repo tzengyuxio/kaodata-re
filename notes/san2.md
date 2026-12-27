@@ -180,3 +180,7 @@ Windows 95/98 版，原生 Win32。年份 1998 只根據光碟本身：ISO 卷�
 - **`HEXDATA.SN2`**：和 PC-98 `HEXDATA.DAT` byte 相同，所以 41 張戰場的地形層、布陣層與 32×32 地形圖塊同 PC-98（見上「戰場地圖」）；Windows 版畫戰場時是否另用別的圖塊沒查。
 - **`MAPDATA.SN2`**：`MAPDATAS.SN2`、`MASKDATA.SN2` 和它 byte 相同。檔頭兩個 u32（91440、56716），接著 56716 bytes 的 `HMMP` 區（u32 41＋41 個位移，推定是 41 州的區域遮罩），最後 91440 bytes 看起來是 1bpp 點陣；尺寸與用途未解，🟡。
 - 音樂推定是光碟的 CD 音軌（`KOEICDA.DLL`；MDX 503 MB 只有約 44 MB 是 ISO），沒解。
+
+## Steam 版（521690，PC-98 模擬殼）
+
+`San2.exe` 的 `BIN/FD` 是三片 PC-98 磁片（D88），解法與版本比對見 `notes/steam-pc98-shell.md`：B 片和 `san2-pc98` 的來源逐 sector 相同，A 片是較新的修訂版（ver 2.01 rel 3，`MAIN.EXE` 重新連結、少數訊息改字）。
